@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Vale</title>
+    <style>
+      /*STYLE*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <div id="strip">
+        <button
+          data-do="tabs"
+          data-icon="down"
+          title="Search tabs (Ctrl+Shift+A)"
+        ></button>
+        <div id="tabs" role="tablist"></div>
+        <button
+          data-do="new"
+          data-icon="plus"
+          title="New tab (Ctrl+T)"
+        ></button>
+        <div id="drag"></div>
+        <div id="window">
+          <button data-do="minimize" data-icon="min" title="Minimize"></button>
+          <button
+            data-do="maximize"
+            data-icon="max"
+            title="Maximize or restore"
+          ></button>
+          <button
+            data-do="quit"
+            data-icon="close"
+            title="Close window"
+          ></button>
+        </div>
+      </div>
+      <nav>
+        <button
+          data-do="back"
+          data-icon="back"
+          title="Back (Alt+Left)"
+        ></button>
+        <button
+          data-do="forward"
+          data-icon="forward"
+          title="Forward (Alt+Right)"
+        ></button>
+        <button id="reload" data-do="reload" title="Reload (Ctrl+R)"></button>
+        <button data-do="new" data-icon="house" title="Home"></button>
+        <div id="omni">
+          <button data-do="info" title="Site information" id="site"></button>
+          <input
+            id="address"
+            aria-label="Address and search bar"
+            spellcheck="false"
+            autocomplete="off"
+          />
+          <button
+            data-do="bookmark"
+            data-icon="star"
+            title="Bookmark this tab (Ctrl+D)"
+          ></button>
+        </div>
+        <button
+          data-do="shield"
+          data-icon="shield"
+          title="Ad blocking"
+        ></button>
+        <button
+          data-do="extensions"
+          data-icon="extensions"
+          title="Extensions"
+        ></button>
+        <button
+          data-do="downloads"
+          data-icon="download"
+          title="Downloads (Ctrl+J)"
+        ></button>
+        <i class="divider"></i>
+        <button data-do="profile" title="Profile" class="avatar"></button>
+        <button
+          data-do="menu"
+          data-icon="more"
+          title="Customize and control Vale"
+        ></button>
+      </nav>
+      <div id="bar">
+        <div id="bookmarks"></div>
+        <button
+          data-do="bookmarks"
+          title="All bookmarks (Ctrl+Shift+O)"
+        ></button>
+      </div>
+    </header>
+    <main id="home">
+      <aside>
+        <button data-url="https://mail.google.com/">Gmail</button
+        ><button data-url="https://images.google.com/">Images</button
+        ><button data-do="apps" data-icon="apps" title="Google apps"></button>
+      </aside>
+      <section>
+        <div id="brand"></div>
+        <div id="search">
+          <span data-icon="search"></span>
+          <input
+            id="query"
+            aria-label="Search the web"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button data-do="go" data-icon="forward" title="Search"></button>
+        </div>
+        <div id="shortcuts"></div>
+      </section>
+      <button id="customize" data-do="customize">
+        <span data-icon="pencil"></span>Customize Vale
+      </button>
+    </main>
+    <main id="recovery" class="plain" hidden>
+      <div>
+        <span data-icon="reload"></span>
+        <h1>This tab stopped responding</h1>
+        <p>
+          Its web process closed. Reload the page to try again. Unsaved changes
+          may be lost.
+        </p>
+        <button data-do="reload">Reload page</button>
+      </div>
+    </main>
+    <div id="panel" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>

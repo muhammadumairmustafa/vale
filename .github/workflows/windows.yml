@@ -1,0 +1,84 @@
+name: Vale Windows tests and benchmarks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: vale-windows-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: "1"
+  CARGO_TERM_COLOR: never
+  RUST_BACKTRACE: "1"
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Prepare Windows dependencies
+        run: |
+          ./scripts/windows-deps.ps1
+          python -m pip install psutil==7.0.0 playwright==1.52.0
+          if ($LASTEXITCODE) { throw 'Python dependencies failed' }
+          python -m playwright install chromium
+      - name: Check Rust formatting
+        run: cargo fmt --check
+      - name: Lint all targets
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Run Rust tests
+        run: cargo test --locked
+      - name: Package the release
+        id: build
+        run: |
+          ./scripts/package.ps1
+          python scripts/check-setup.py
+      - name: Verify memory accounting and statistics
+        run: python tests/test_benchmark.py
+      - name: Benchmark packaged Vale and WebView2
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python scripts/benchmark.py dist/Vale/Vale.exe --out reports
+      - name: Exercise real WebView2 extensions, cookies and request blocking
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 6
+        run: cargo test --locked --bin vale-browser native_extensions_and_filter -- --ignored --nocapture --test-threads=1
+      - name: Test unpacked portable build and private history
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          Expand-Archive dist/Vale-Portable-x64.zip -DestinationPath "$env:RUNNER_TEMP/portable"
+          python scripts/windows-smoke.py "$env:RUNNER_TEMP/portable/Vale/Vale.exe"
+      - name: Test installation, locked files, upgrade and removal
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 6
+        run: ./scripts/windows-install.ps1
+      - name: Exercise setup, onboarding and browser controls
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          cargo build --locked --example bridge
+          if ($LASTEXITCODE) { throw 'UI test bridge build failed' }
+          New-Item -Type Directory -Force reports/previews | Out-Null
+          foreach ($test in 'welcome','extension','ui') {
+            python "tests/$test.py" reports/previews
+            if ($LASTEXITCODE) { throw "$test failed" }
+          }
+      - name: Preserve measurements and screenshots even after failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vale-Windows-report
+          path: reports/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vale-Windows-x64
+          path: |
+            dist/*.zip
+            dist/*.exe
+          if-no-files-found: error

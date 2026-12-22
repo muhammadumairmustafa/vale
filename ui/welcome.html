@@ -1,0 +1,111 @@
+<!doctype html><html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Welcome to Vale</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#101f43;font:15px 'Segoe UI',Arial,sans-serif;overflow:hidden;user-select:none;background:#fdfdff}
+main{display:grid;grid-template-columns:43% 57%;height:100vh}
+aside{position:relative;background:#255bc0;overflow:hidden}
+aside>svg{position:absolute;width:100%;height:100%;inset:0}
+.brand{position:absolute;left:9%;top:7%;display:flex;align-items:center;gap:10px;color:white;font-weight:650;font-size:30px;letter-spacing:-1.5px}
+.brand svg{width:40px;height:40px;border-radius:50%;box-shadow:0 3px 12px #00286947}
+section{position:relative;display:grid;place-items:center;overflow:auto;padding:56px clamp(32px,5.4vw,92px) 40px}
+#screen{width:100%;max-width:440px}
+header{position:fixed;z-index:1;left:0;right:0;top:0;display:flex;justify-content:flex-end;height:42px}
+#drag{flex:1}
+button{font:inherit;background:none;border:0;color:inherit;cursor:pointer;border-radius:12px}
+button:focus-visible{outline:3px solid #7db4ff;outline-offset:2px}
+header button{border-radius:0;width:44px;font-size:21px;color:#59667d}
+header button:hover{background:#e7edfa}
+header #close:hover{background:#ba2341;color:white}
+h1{margin:0 0 12px;font-size:clamp(32px,4.2vw,46px);line-height:1.1;letter-spacing:-1.65px;font-weight:650}
+p{margin:0;color:#586880;line-height:1.55;text-wrap:pretty}
+.small{font-size:12px;letter-spacing:.12px}
+.path{margin:26px 0 21px;display:flex;align-items:center;gap:15px;padding:16px;background:#edf3ff;border-radius:14px;color:#244880}
+.path svg{width:23px;flex:none;color:#3365da}
+.path strong{font-weight:600;font-size:14px}
+.path p{word-break:break-all;user-select:text;line-height:1.45;margin-top:4px}
+label{display:flex;align-items:center;gap:11px;min-height:37px;font-size:14px;cursor:pointer}
+input{accent-color:#295cf0;margin:0;width:17px;height:17px}
+.next{width:100%;height:50px;background:#2458e8;color:#fff;display:flex;justify-content:center;align-items:center;gap:12px;font-weight:600;margin-top:28px;box-shadow:0 5px 12px #2157df22}
+.next:hover{background:#1348c7}.next:disabled{cursor:wait;opacity:.75}
+.next svg,.choice svg{width:19px;height:19px}
+.foot{margin-top:16px;font-size:12px;text-align:center;color:#66758a}
+.steps{display:flex;gap:6px;margin-bottom:24px}
+.steps i{width:24px;height:5px;border-radius:9px;background:#dbe3f6}
+.steps i.done{background:#275ce2}
+.options{display:grid;gap:9px;margin-top:24px}
+.choice{height:56px;border-radius:13px;border:1.5px solid #dce2ef;display:flex;align-items:center;padding:0 16px;gap:15px;text-align:left;font-size:15px;font-weight:500}
+.choice:hover{background:#f4f7fe}
+.choice[aria-pressed=true]{border-color:#3269f6;box-shadow:inset 0 0 0 .6px #3269f6;background:#f0f5ff;color:#204ac3}
+.choice:after{content:"";margin-left:auto;width:14px;height:14px;border:1.5px solid #bac5de;border-radius:50%}
+.choice[aria-pressed=true]:after{background:#2862ed;border-color:#2862ed;box-shadow:inset 0 0 0 3px white}
+.symbol{display:grid;place-items:center;width:26px;height:26px;color:var(--c);font-size:20px;font-weight:bold}
+.swatch{width:36px;height:26px;border-radius:6px;background:linear-gradient(var(--t) 30%,var(--b) 30%);box-shadow:0 0 0 1px #2224}
+#actions{display:flex;align-items:center;gap:22px;margin-top:26px}
+#actions .next{margin:0;flex:1}
+.link{color:#50617f;font-size:14px;padding:8px}
+.link:hover{background:#edf3ff}
+.privacy label{padding:12px 0;border-bottom:1px solid #e0e6f2;gap:16px}
+.privacy b{font-size:15px;font-weight:600}.privacy input{flex:none;width:18px;height:18px}
+.privacy p{font-size:13px;margin-top:4px}
+@media(max-height:560px){section{padding-block:44px 20px}.steps{margin-bottom:14px}.options,.path{margin-top:16px}.foot{margin-top:10px}.next,#actions{margin-top:16px}.privacy label{padding:9px 0}}
+@media(min-width:1200px){main{grid-template-columns:47% 53%}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s}#screen>div{animation:entry .22s ease-out}@keyframes entry{from{opacity:.2;transform:translateY(6px)}}}
+</style>
+</head><body>
+<main>
+<aside aria-hidden="true"><!--VALLEY--><div class="brand"><!--ICON-->Vale</div></aside>
+<section><div id="screen" aria-live="polite"></div></section>
+</main>
+<header><div id="drag"></div><button id="min" title="Minimize">−</button><button id="close" title="Close">×</button></header>
+<script>
+"use strict";
+const api=window.chrome.webview;
+const send=(cmd,options={})=>api.postMessage({cmd,...options});
+const $=s=>document.querySelector(s);
+const arrow='<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
+const next=label=>'<button id="next" class="next">'+label+arrow+'</button>';
+$("#min").onclick=()=>send("minimize");
+$("#close").onclick=()=>send("quit");
+$("#drag").onmousedown=e=>{if(!e.button)send("drag")};
+function installer(data){
+ const verb=data.update?"Update":"Install";
+ $("#screen").innerHTML='<div><h1>'+verb+' Vale</h1><p>'+(data.update?'Keep your bookmarks, settings and profiles. Close any open Vale windows before continuing.':'A lightweight browser with built-in ad blocking and tabs that sleep when you’re away.')+'</p>'+
+ '<div class="path"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z"/><path d="M2 11h20"/></svg><div><strong>Install location</strong><p id="path" class="small"></p></div></div>'+
+ '<label><input type="checkbox" id="shortcut">Create a desktop shortcut</label><label><input type="checkbox" id="launch" checked>Open Vale after installation</label>'+next(verb+' Vale')+'<p class="foot">Version 0.2.1 &nbsp; · &nbsp; Windows 64-bit &nbsp; · &nbsp; Current user</p></div>';
+ $("#path").textContent=data.path;
+ $("#next").onclick=()=>{ $("#next").disabled=true;send("install",{shortcut:$("#shortcut").checked,launch:$("#launch").checked}) };
+}
+let page=0;
+const prefs={engine:"Google",appearance:"System",block:true,saver:true,restore:false};
+function options(field,values){
+ return '<div class="options">'+values.map(([value,symbol])=>'<button class="choice" data-value="'+value+'" aria-pressed="'+(prefs[field]===value)+'">'+symbol+value+'</button>').join("")+'</div>';
+}
+function toggle(id,name,description){
+ return '<label><input id="'+id+'" type="checkbox" '+(prefs[id]?'checked':'')+'><span><b>'+name+'</b><p>'+description+'</p></span></label>';
+}
+function welcome(){
+ const copy=[
+  ["Make Vale yours","Choose where searches go. Address bar suggestions stay on this device."],
+  ["Set your look","Choose a theme for tabs and menus. You can change it anytime in Settings."],
+  ["Ready to browse","Choose how Vale handles ads, memory and tabs."]
+ ][page];
+ const field=page===0?"engine":"appearance";
+ const body=page===0?options(field,[["Google",'<span class="symbol" style="--c:#3875ef">G</span>'],["DuckDuckGo",'<span class="symbol" style="--c:#df5634">D</span>'],["Bing",'<span class="symbol" style="--c:#008b93">b</span>']]):
+ page===1?options(field,[["System",'<span class="swatch" style="--t:#91b1ee;--b:#556383"></span>'],["Light",'<span class="swatch" style="--t:#cfdefb;--b:white"></span>'],["Dark",'<span class="swatch" style="--t:#181925;--b:#343646"></span>']]):
+ '<div class="privacy">'+toggle("block","Block ads","Filter requests to known ad networks.")+toggle("saver","Save memory","Sleep eligible tabs after 15 idle minutes.")+toggle("restore","Continue where I left off","Save open tab addresses on this device.")+'</div>';
+ $("#screen").innerHTML='<div><div class="steps" aria-label="Step '+(page+1)+' of 3">'+[0,1,2].map(i=>'<i class="'+(i<=page?'done':'')+'"></i>').join("")+'</div><h1>'+copy[0]+'</h1><p>'+copy[1]+'</p>'+body+'<div id="actions"><button class="link" id="back">'+(page?"Back":"Skip setup")+'</button>'+next(page===2?"Start browsing":"Continue")+'</div></div>';
+ document.querySelectorAll(".choice").forEach(btn=>btn.onclick=()=>{
+   prefs[field]=btn.dataset.value;
+   document.querySelectorAll(".choice").forEach(t=>t.setAttribute("aria-pressed",String(t===btn)));
+ });
+ document.querySelectorAll("input").forEach(input=>input.onchange=()=>prefs[input.id]=input.checked);
+ $("#back").onclick=()=>{if(page){page--;welcome()}else send("finishWelcome",{skip:true})};
+ $("#next").onclick=()=>{if(page<2){page++;welcome()}else{ $("#next").disabled=true;send("finishWelcome",prefs)}};
+}
+api.addEventListener("message",({data})=>{if(data.setup)installer(data);else if(data.welcome)welcome()});
+send("welcomeReady");
+</script></body></html>

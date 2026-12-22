@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Vale Reading Time",
+  "version": "1.0.0",
+  "description": "Estimate reading time on English Wikipedia and MDN articles. Runs entirely on this device.",
+  "content_scripts": [{
+    "matches": ["https://en.wikipedia.org/wiki/*", "https://developer.mozilla.org/en-US/docs/*"],
+    "js": ["reading-time.js"],
+    "run_at": "document_idle"
+  }]
+}
