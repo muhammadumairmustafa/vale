@@ -23,7 +23,7 @@ The optional memory timer runs once per minute when a threshold, battery mode or
 
 ## Release engineering
 
-On Windows the standard MSVC build uses the static loader and Windows SDK resource compiler. This preview was built in a Linux environment using Rust's x86_64-pc-windows-gnu target, LLVM-MinGW 20250305 UCRT, windres and the x64 WebView2 loader import library. The packaged GNU executable was stripped with llvm-strip. Windows builds using scripts/package.ps1 need no separate loader DLL. The installer registers Vale for the current user, leaving the system default unchanged. The verifier checks the installer and uninstaller headers, manifest, artwork and embedded payload. The application runtime is provided by the operating system or Microsoft's Evergreen installer.
+On Windows the standard MSVC build uses the static loader and Windows SDK resource compiler. The earlier 0.2.2 cross-build used Rust's x86_64-pc-windows-gnu target, LLVM-MinGW 20250305 UCRT, windres and the x64 WebView2 loader import library. The packaged GNU executable was stripped with llvm-strip. Windows builds using scripts/package.ps1 need no separate loader DLL. The installer registers Vale for the current user, leaving the system default unchanged. The verifier checks the installer and uninstaller headers, manifest, artwork and embedded payload. The application runtime is provided by the operating system or Microsoft's Evergreen installer.
 
 ## Native integrations in 0.2
 

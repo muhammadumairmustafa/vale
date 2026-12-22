@@ -6,7 +6,10 @@
 int wmain(int argc, wchar_t **argv) {
     STARTUPINFOW startup = {sizeof(startup)};
     PROCESS_INFORMATION proc = {0};
-    if (argc != 3 || (lstrcmpW(argv[2], L"install") && lstrcmpW(argv[2], L"cancel")))
+    if (argc != 3)
+        return 10;
+    BOOL openBrowser = !lstrcmpW(argv[2], L"launch");
+    if (!openBrowser && lstrcmpW(argv[2], L"install") && lstrcmpW(argv[2], L"cancel"))
         return 10;
     BOOL cancel = !lstrcmpW(argv[2], L"cancel");
     if (!CreateProcessW(argv[1], NULL, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &proc))
@@ -38,8 +41,10 @@ int wmain(int argc, wchar_t **argv) {
     if (cancel)
         PostMessageW(frame, WM_CLOSE, 0, 0);
     else {
-        SendMessageW(launch, BM_CLICK, 0, 0);
-        if (SendMessageW(launch, BM_GETCHECK, 0, 0) != BST_UNCHECKED)
+        SendMessageW(openBrowser ? link : launch, BM_CLICK, 0, 0);
+        LRESULT expected = openBrowser ? BST_CHECKED : BST_UNCHECKED;
+        if (SendMessageW(launch, BM_GETCHECK, 0, 0) != expected ||
+            SendMessageW(link, BM_GETCHECK, 0, 0) != expected)
             goto done;
         PostMessageW(submit, BM_CLICK, 0, 0);
     }

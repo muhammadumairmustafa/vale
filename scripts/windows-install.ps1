@@ -49,7 +49,7 @@ foreach ($pass in 1,2) {
     }
     if ((Get-FileHash "$dir\Vale.exe").Hash -ne $expected) {throw 'Locked upgrade modified the installed binary'}
   }
-  if ((Get-ItemProperty $reg).DisplayVersion -ne '0.2.2') { throw 'Missing uninstall record' }
+  if ((Get-ItemProperty $reg).DisplayVersion -ne '0.2.3') { throw 'Missing uninstall record' }
   if ((Get-ItemProperty 'HKCU:\Software\RegisteredApplications').Vale -ne 'Software\Clients\StartMenuInternet\Vale\Capabilities') {throw 'Missing browser registration'}
 }
 python "$PSScriptRoot\windows-smoke.py" "$dir\Vale.exe"
@@ -60,3 +60,25 @@ Invoke-ValeSetup "$dir\Uninstall.exe"
 if (!(Test-Path $keep)) {throw 'Removed an unrelated file during uninstall'}
 if (Test-Path 'HKCU:\Software\Classes\ValeHTML') {throw 'HTTP handler remained after uninstall'}
 if ((Test-Path "$dir\Vale.exe") -or (Test-Path "$dir\Uninstall.exe") -or (Test-Path $reg) -or (Test-Path $lnk)) { throw 'Uninstall incomplete' }
+
+# Repeat a first install with the desktop shortcut selected and launch left on.
+# Check that the setup process itself hands off to this account's installed Vale.
+& $driver $setup launch
+if ($LASTEXITCODE -or !(Test-Path $desktop)) {throw 'Launch or shortcut setup failed'}
+$deadline = [DateTime]::UtcNow.AddSeconds(45)
+do {
+  $browser = Get-Process -Name Vale -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -eq "$dir\Vale.exe" -and $_.MainWindowTitle -eq 'Welcome to Vale' } |
+    Select-Object -First 1
+  if ($browser) {break}
+  Start-Sleep -Milliseconds 100
+} while ([DateTime]::UtcNow -lt $deadline)
+if (!$browser) {throw 'Setup did not open the installed welcome window'}
+Write-Host 'Setup launched the installed Welcome to Vale window'
+if (!$browser.CloseMainWindow() -or !$browser.WaitForExit(15000) -or $browser.ExitCode -ne 0) {
+  throw 'The welcome window did not close cleanly'
+}
+Invoke-ValeSetup "$dir\Uninstall.exe"
+if ((Test-Path $desktop) -or (Test-Path $lnk) -or (Test-Path $reg) -or !(Test-Path $keep)) {
+  throw 'Second uninstall left shortcuts or registration, or removed an unrelated file'
+}

@@ -1,6 +1,6 @@
 [package]
 name = "vale-browser"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 rust-version = "1.89"
 description = "A compact Windows browser using the shared WebView2 runtime"

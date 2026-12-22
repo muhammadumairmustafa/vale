@@ -570,7 +570,7 @@ function settings() {
         "Help and system",
         row("keys", "Keyboard shortcuts", "", "tabs") +
           row("resetPanel", "Reset settings…", "", "reload") +
-          "<p>Vale 0.2.2 · Microsoft Edge WebView2<br>English · System text and motion preferences</p>",
+          "<p>Vale 0.2.3 · Microsoft Edge WebView2<br>English · System text and motion preferences</p>",
       ),
     $("[data-do=menu]"),
     true,

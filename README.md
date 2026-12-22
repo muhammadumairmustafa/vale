@@ -1,6 +1,6 @@
-# Vale Browser 0.2.2
+# Vale Browser 0.2.3
 
-A Windows x64 desktop browser with a Rust application core, a Chrome-style tab strip, and Microsoft Edge WebView2 for web pages. This is a development preview. The Windows executable and installer were cross-built on Linux. Run the Windows smoke test before relying on this browser for sensitive work.
+A Windows x64 desktop browser with a Rust application core, a Chrome-style tab strip, and Microsoft Edge WebView2 for web pages. This is a development preview. The Windows workflow builds the x64 executable and installer with MSVC. Review the validation notes before using this preview for sensitive work.
 
 ## Run
 
@@ -14,7 +14,7 @@ The binaries are unsigned. Windows may display a publisher warning. The source p
 
 ### If setup closes immediately
 
-Use the 0.2.2 x64 installer. The older installer launched a temporary browser before it could show the install screen. Version 0.2.2 draws this screen with Windows controls and shows file, registration and launch errors separately. Close existing Vale windows before updating. If the browser itself fails after installation, install or repair the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and reopen Vale from Start. These development builds are unsigned. If Windows blocks execution, review the warning and verify the source and checksum. The portable ZIP is a separate option. Extract the entire folder before launching Vale.exe.
+Use the 0.2.3 x64 installer. Version 0.2.1 launched a temporary browser before it could show the install screen. Setup now uses Windows controls. Version 0.2.3 also fixes a WebView2 navigation check that could keep the browser from showing the welcome screen or toolbar. Close existing Vale windows before updating. If the browser itself fails after installation, install or repair the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and reopen Vale from Start. These development builds are unsigned. If Windows blocks execution, review the warning and verify the source and checksum. The portable ZIP is a separate option. Extract the entire folder before launching Vale.exe.
 
 ## Using Vale
 
@@ -67,7 +67,7 @@ cargo fmt --check
 cargo check --locked
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
-cargo test --locked --bin vale-browser native_extensions_and_filter -- --ignored --test-threads=1
+cargo test --locked --bin vale-browser native_ -- --ignored --test-threads=1
 cargo build --release --locked
 .\target\release\vale-browser.exe
 ```
@@ -78,8 +78,8 @@ On Linux the state engine and embedded interface can be tested independently wit
 
 ## Windows performance and automated testing
 
-The Windows workflow checks the packaged browser, installer, WebView2 extensions, cookie deletion and local request filtering. It records startup to the rendered toolbar and a local page, plus host and engine memory over 16 launches. See docs/WINDOWS-CI.md in the source package for methodology, report files and limitations. The supplied cross-build has no measured Windows startup or RAM results yet.
+The Windows workflow checks the packaged browser, installer, WebView2 extensions, cookie deletion and local request filtering. It records startup to the rendered toolbar and a local page, plus host and engine memory over 16 launches. See docs/WINDOWS-CI.md in the source package for methodology, report files and limitations. Each completed benchmark includes individual timings and medians in the Vale-Windows-report artifact. The results apply to the specific runner and binary tested.
 
 ## Preview limits
 
-Windows execution, media, downloads, live browsing, OS integration, DPI, accessibility and private storage isolation still require native verification. Several browser functions use WebView2 dialogs, including downloads, print and website permissions. Chrome account sync, an independent DNS resolver, live cross-window tab dragging and signed updates remain outside this preview. This preview has a smaller settings surface than Chrome. See NOTICE.md for external assets.
+Media, downloads, live browsing, OS integration, DPI, accessibility and private storage isolation still require testing on real Windows 10 and 11 desktops. Several browser functions use WebView2 dialogs, including downloads, print and website permissions. Chrome account sync, an independent DNS resolver, live cross-window tab dragging and signed updates remain outside this preview. This preview has a smaller settings surface than Chrome. See NOTICE.md for external assets.
