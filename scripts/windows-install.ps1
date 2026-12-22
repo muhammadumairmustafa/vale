@@ -13,11 +13,26 @@ function Invoke-ValeSetup([string]$file) {
   $proc = Start-Process -FilePath $file -PassThru -Wait -ArgumentList '/S'
   if ($proc.ExitCode -ne 0) { throw "$file failed with exit code $($proc.ExitCode)" }
 }
-# Install, upgrade in place, check registration and run the packaged browser.
+# Exercise the real native window, including the exit path before any files are written.
+$driver = Join-Path $env:RUNNER_TEMP 'setup-window.exe'
+$object = Join-Path $env:RUNNER_TEMP 'setup-window.obj'
+cl.exe /nologo /std:c17 /MT "$PSScriptRoot\..\tests\setup-window.c" "/Fo$object" "/Fe$driver" user32.lib
+if ($LASTEXITCODE) {throw 'Could not build the installer UI test'}
+& $driver $setup cancel
+if ($LASTEXITCODE -or (Test-Path $dir) -or (Test-Path $reg) -or (Test-Path $lnk) -or (Test-Path $desktop)) {
+  throw 'Setup failed to open or cancellation changed the profile'
+}
+# Install through the window and upgrade silently.
+
 foreach ($pass in 1,2) {
-  Invoke-ValeSetup $setup
+  if ($pass -eq 1) {
+    & $driver $setup install
+    if ($LASTEXITCODE) {throw 'Interactive installation failed'}
+  } else {
+    Invoke-ValeSetup $setup
+  }
   if (!(Test-Path "$dir\Vale.exe") -or !(Test-Path $lnk)) { throw 'Missing files after setup' }
-  if (Test-Path $desktop) {throw 'Silent install created an unwanted desktop shortcut'}
+  if (Test-Path $desktop) {throw 'Setup created an unwanted desktop shortcut'}
   $expected = (Get-FileHash "$PSScriptRoot\..\dist\Vale\Vale.exe").Hash
   if ((Get-FileHash "$dir\Vale.exe").Hash -ne $expected) { throw 'Installed executable mismatch' }
   if ($pass -eq 1) {
@@ -26,8 +41,7 @@ foreach ($pass in 1,2) {
     try {
       foreach ($cmd in @($setup, "$dir\Uninstall.exe")) {
         $proc = Start-Process -FilePath $cmd -PassThru -Wait -ArgumentList '/S'
-        # NSIS may return the exit code of the uninstaller's outer launcher.
-        if ($cmd -eq $setup -and $proc.ExitCode -eq 0) { throw 'Setup ignored locked executable' }
+        if ($proc.ExitCode -ne 2) {throw "$cmd failed to report a locked executable"}
         if (!(Test-Path $reg) -or !(Test-Path $lnk)) {throw 'Registration damaged during locked-file test'}
       }
     } finally {
@@ -35,7 +49,7 @@ foreach ($pass in 1,2) {
     }
     if ((Get-FileHash "$dir\Vale.exe").Hash -ne $expected) {throw 'Locked upgrade modified the installed binary'}
   }
-  if ((Get-ItemProperty $reg).DisplayVersion -ne '0.2.1') { throw 'Missing uninstall record' }
+  if ((Get-ItemProperty $reg).DisplayVersion -ne '0.2.2') { throw 'Missing uninstall record' }
   if ((Get-ItemProperty 'HKCU:\Software\RegisteredApplications').Vale -ne 'Software\Clients\StartMenuInternet\Vale\Capabilities') {throw 'Missing browser registration'}
 }
 python "$PSScriptRoot\windows-smoke.py" "$dir\Vale.exe"
@@ -45,4 +59,4 @@ Set-Content -Path $keep -Value 'unowned'
 Invoke-ValeSetup "$dir\Uninstall.exe"
 if (!(Test-Path $keep)) {throw 'Removed an unrelated file during uninstall'}
 if (Test-Path 'HKCU:\Software\Classes\ValeHTML') {throw 'HTTP handler remained after uninstall'}
-if ((Test-Path "$dir\Vale.exe") -or (Test-Path $reg) -or (Test-Path $lnk)) { throw 'Uninstall incomplete' }
+if ((Test-Path "$dir\Vale.exe") -or (Test-Path "$dir\Uninstall.exe") -or (Test-Path $reg) -or (Test-Path $lnk)) { throw 'Uninstall incomplete' }

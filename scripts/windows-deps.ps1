@@ -20,10 +20,4 @@ if (!(Find-WebViewRuntime)) {
   if (!(Find-WebViewRuntime)) {throw "Missing WebView2 after setup. Exit $($p.ExitCode)"}
 }
 Write-Host "Runtime $((Find-WebViewRuntime).VersionInfo.FileVersion)"
-$nsis = "${env:ProgramFiles(x86)}\NSIS"
-if (!(Test-Path "$nsis\makensis.exe")) {
-  choco install nsis -y --no-progress
-  if ($LASTEXITCODE) {throw 'NSIS install failed'}
-}
-if (!(Test-Path "$nsis\makensis.exe")) {throw 'Missing makensis.exe'}
-Add-Content $env:GITHUB_PATH $nsis
+Get-Command cl.exe, rc.exe -ErrorAction Stop | Out-Null

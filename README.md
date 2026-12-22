@@ -1,4 +1,4 @@
-# Vale Browser 0.2.1
+# Vale Browser 0.2.2
 
 A Windows x64 desktop browser with a Rust application core, a Chrome-style tab strip, and Microsoft Edge WebView2 for web pages. This is a development preview. The Windows executable and installer were cross-built on Linux. Run the Windows smoke test before relying on this browser for sensitive work.
 
@@ -7,10 +7,14 @@ A Windows x64 desktop browser with a Rust application core, a Chrome-style tab s
 Use 64-bit Windows 10 or 11 and the current [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The runtime is usually preinstalled on Windows 11.
 
 - **Portable** — Extract the entire ZIP and launch Vale.exe. Keep WebView2Loader.dll beside Vale.exe in the GNU package. “Portable” refers to the app binaries. Profiles stay under the Windows user account.
-- **Setup** — Close open Vale windows, then run Vale-Setup-x64.exe to install for the current user. The custom setup screen offers a desktop shortcut and launch after installation. Setup itself requires the Evergreen runtime. On first launch without a URL, choose your search provider, appearance, ad blocking, memory saver and session preferences, or skip the walkthrough. It places Vale in the Start menu and registers it as an HTTP/HTTPS handler. Windows Settings controls the default browser. Uninstall through Installed apps. Uninstalling preserves personal browsing data.
+- **Setup** — Close open Vale windows, then run Vale-Setup-x64.exe to install for the current user. The custom setup screen offers a desktop shortcut and launch after installation. Setup opens independently of WebView2. The browser needs the Evergreen Runtime. On first launch without a URL, choose your search provider, appearance, ad blocking, memory saver and session preferences, or skip the walkthrough. It places Vale in the Start menu and registers it as an HTTP/HTTPS handler. Windows Settings controls the default browser. Uninstall through Installed apps. Uninstalling preserves personal browsing data.
 - **Command line** — Vale.exe accepts an HTTP(S) URL, `--private`, `--new-window` and `--profile=Work` or `--profile=Personal`.
 
 The binaries are unsigned. Windows may display a publisher warning. The source package contains the build recipe and tests.
+
+### If setup closes immediately
+
+Use the 0.2.2 x64 installer. The older installer launched a temporary browser before it could show the install screen. Version 0.2.2 draws this screen with Windows controls and shows file, registration and launch errors separately. Close existing Vale windows before updating. If the browser itself fails after installation, install or repair the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and reopen Vale from Start. These development builds are unsigned. If Windows blocks execution, review the warning and verify the source and checksum. The portable ZIP is a separate option. Extract the entire folder before launching Vale.exe.
 
 ## Using Vale
 
@@ -68,7 +72,7 @@ cargo build --release --locked
 .\target\release\vale-browser.exe
 ```
 
-For packaging, install NSIS 3, add makensis to PATH and run `./scripts/package.ps1`. For a native smoke test with Python 3.11+, run `python scripts/windows-smoke.py target/release/vale-browser.exe`. The smoke test uses a temporary profile and a loopback HTTP server. It checks setup cancellation, the welcome screen, normal browsing and private history.
+For packaging, use Python 3.11+ in an x64 Visual Studio 2022 Developer PowerShell with the Windows SDK and run `./scripts/package.ps1`. For a native smoke test with Python 3.11+, run `python scripts/windows-smoke.py target/release/vale-browser.exe`. The smoke test uses a temporary profile and a loopback HTTP server. It checks closing the welcome screen, normal browsing and private history.
 
 On Linux the state engine and embedded interface can be tested independently with `cargo test --locked`, `cargo build --example bridge`, then `python tests/ui.py`, `python tests/welcome.py` and `python tests/extension.py` with Python Playwright and Chromium installed. An optional output directory argument saves screenshots. Run `cargo run --release --example measure` for model timings. See docs in the source bundle for architecture, evidence and limitations.
 

@@ -54,11 +54,11 @@ jobs:
         run: |
           Expand-Archive dist/Vale-Portable-x64.zip -DestinationPath "$env:RUNNER_TEMP/portable"
           python scripts/windows-smoke.py "$env:RUNNER_TEMP/portable/Vale/Vale.exe"
-      - name: Test installation, locked files, upgrade and removal
+      - name: Test setup window, installation, locked files, upgrade and removal
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 6
         run: ./scripts/windows-install.ps1
-      - name: Exercise setup, onboarding and browser controls
+      - name: Exercise onboarding and browser controls
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           cargo build --locked --example bridge

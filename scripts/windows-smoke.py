@@ -3,7 +3,6 @@ import ctypes
 from ctypes import wintypes
 import http.server
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -55,15 +54,8 @@ def check(exe, root, url=None, private=False, expected="Vale fixture loaded"):
             child.wait(timeout=10)
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
-    tmp = Path(root,"frontend")
-    tmp.mkdir()
     exe = Path(sys.argv[1]).resolve()
-    for asset in [exe, exe.with_name("WebView2Loader.dll")]:
-        if asset.is_file():
-            shutil.copy2(asset, tmp)
-    # Both titles are set by the Windows host only after the local UI sends
-    # its ready message. Closing either screen must leave the profile untouched.
-    check(tmp/exe.name,root,"--setup",expected="Install Vale")
+    # Wait for the actual first-run document before testing cancellation.
     check(exe,root,expected="Welcome to Vale")
     assert not Path(root,"Vale","profile.json").exists()
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:

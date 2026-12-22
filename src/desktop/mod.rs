@@ -58,9 +58,7 @@ fn queue(hwnd: HWND, event: Event) {
 
 struct App {
     frame: Frame,
-    setup: bool,
     first: bool,
-    exit_code: i32,
     policy: filter::SharedPolicy,
     service: Option<View>,
     deferred: Vec<Value>,
@@ -155,7 +153,7 @@ impl App {
         }
     }
     fn persist(&mut self) -> Result<()> {
-        if self.b.private || self.setup || self.first {
+        if self.b.private || self.first {
             return Ok(());
         }
         // A second window shares the same profile. Serialize writes and
@@ -222,10 +220,7 @@ impl App {
         Ok(())
     }
     unsafe fn resize(&self) -> Result<()> {
-        let home = self.first
-            || self.setup
-            || self.b.current().crashed
-            || self.b.current().link.url.is_empty();
+        let home = self.first || self.b.current().crashed || self.b.current().link.url.is_empty();
         let (full, page) = self.frame.layout(home)?;
         if let Some(v) = &self.shell {
             v.ctrl.SetBounds(full)?;
@@ -354,7 +349,7 @@ impl App {
                         .as_ref()
                         .unwrap()
                         .web
-                        .NavigateToString(&HSTRING::from(if self.setup || self.first {
+                        .NavigateToString(&HSTRING::from(if self.first {
                             WELCOME
                         } else {
                             SHELL
@@ -382,7 +377,7 @@ impl App {
                 self.reconcile(id == self.b.active)?;
             }
             Event::Key(action, key) => {
-                if self.setup || self.first {
+                if self.first {
                     return Ok(());
                 }
                 if action == "number" {
@@ -449,35 +444,28 @@ impl App {
     unsafe fn command(&mut self, data: Value) -> Result<()> {
         let h = self.frame.hwnd;
         let cmd = data["cmd"].as_str().unwrap_or_default();
-        if (self.setup || self.first)
+        if self.first
             && !matches!(
                 cmd,
-                "welcomeReady" | "finishWelcome" | "install" | "drag" | "minimize" | "quit"
+                "welcomeReady" | "finishWelcome" | "drag" | "minimize" | "quit"
             )
         {
             return Ok(());
         }
         match cmd {
             "welcomeReady"=>{
+                let _=KillTimer(Some(h),77);
                 self.ready=true;
                 let _=ShowWindow(h,SW_SHOW);
-                if self.setup{
-                    let dir=PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("No local profile")?).join("Programs").join("Vale");
-                    SetWindowTextW(h,w!("Install Vale"))?;
-                    return self.send(json!({"setup":true,"path":dir,"update":dir.join("Vale.exe").is_file()}))
-                }
                 SetWindowTextW(h,w!("Welcome to Vale"))?;
                 return self.send(json!({"welcome":true}))
             }
-            "install" if self.setup=>{
-                self.exit_code=20+i32::from(data["shortcut"]==true)+2*i32::from(data["launch"]==true);
-                self.shell.take();DestroyWindow(h)?;return Ok(())
-            }
-            "finishWelcome" if self.first && !self.setup=>{
+            "finishWelcome" if self.first=>{
                 self.b.act(&data);self.first=false;
                 self.sync_policy()?;
                 self.persist()?;
                 self.ready=false;
+                SetTimer(Some(h),77,20000,None);
                 self.shell.as_ref().ok_or("Missing shell")?.web.NavigateToString(&HSTRING::from(SHELL))?;
                 return Ok(())
             }
@@ -607,6 +595,7 @@ impl App {
                 return Ok(());
             }
             "ready" => {
+                let _=KillTimer(Some(h),77);
                 self.ready = true;
                 let _ = ShowWindow(h, SW_SHOW);
                 if let Ok(value) = fs::read_to_string(self.profile.with_file_name("wallpaper.txt"))
@@ -744,7 +733,6 @@ impl App {
 }
 
 pub fn run() -> Result<i32> {
-    let setup = std::env::args().any(|s| s == "--setup");
     let root = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA unavailable")?)
         .join("Vale");
     let persona = std::env::args()
@@ -755,14 +743,6 @@ pub fn run() -> Result<i32> {
         root
     } else {
         root.join("Profiles").join(&persona)
-    };
-    let root = if setup {
-        std::env::current_exe()?
-            .parent()
-            .ok_or("No setup directory")?
-            .join("SetupData")
-    } else {
-        root
     };
     fs::create_dir_all(&root)?;
     let profile = root.join("profile.json");
@@ -788,27 +768,22 @@ pub fn run() -> Result<i32> {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
-        let first = !setup
-            && !private
-            && !secondary
-            && !b.profile.welcomed
-            && b.current().link.url.is_empty();
+        let first =
+            !private && !secondary && !b.profile.welcomed && b.current().link.url.is_empty();
         let env = view::environment(
             &root.join(if private {
                 "PrivateRuntime"
             } else {
                 "WebView2"
             }),
-            !setup && !private,
+            !private,
         )?;
         let frame = Frame::new()?;
-        if setup || first {
+        if first {
             frame.center_welcome()?;
         }
         let mut app = App {
-            setup,
             first,
-            exit_code: 0,
             policy: Default::default(),
             service: None,
             deferred: Vec::new(),
@@ -825,12 +800,22 @@ pub fn run() -> Result<i32> {
             persona,
             secondary,
         };
+        // The toolbar and first-run page each acknowledge their own initialization.
+        // Never strand an invisible process if the trusted document fails to start.
+        SetTimer(Some(app.frame.hwnd), 77, 20000, None);
         view::create(&app.env, &app.frame, private, 0)?;
         let mut msg = MSG::default();
         loop {
             let status = GetMessageW(&mut msg, None, 0, 0).0;
             if status <= 0 {
                 break;
+            }
+            if msg.message == WM_TIMER
+                && msg.wParam.0 == 77
+                && msg.hwnd == app.frame.hwnd
+                && !app.ready
+            {
+                return Err("The Vale interface did not respond within 20 seconds.".into());
             }
             if msg.message == WM_APP && msg.hwnd == app.frame.hwnd {
                 while let Some(event) = EVENTS.with_borrow_mut(|q| q.pop_front()) {
@@ -846,9 +831,8 @@ pub fn run() -> Result<i32> {
                 DispatchMessageW(&msg);
             }
         }
-        let code = app.exit_code;
         drop(app);
         CoUninitialize();
-        Ok(code)
+        Ok(0)
     }
 }

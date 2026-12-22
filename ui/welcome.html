@@ -71,14 +71,6 @@ const next=label=>'<button id="next" class="next">'+label+arrow+'</button>';
 $("#min").onclick=()=>send("minimize");
 $("#close").onclick=()=>send("quit");
 $("#drag").onmousedown=e=>{if(!e.button)send("drag")};
-function installer(data){
- const verb=data.update?"Update":"Install";
- $("#screen").innerHTML='<div><h1>'+verb+' Vale</h1><p>'+(data.update?'Keep your bookmarks, settings and profiles. Close any open Vale windows before continuing.':'A lightweight browser with built-in ad blocking and tabs that sleep when you’re away.')+'</p>'+
- '<div class="path"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z"/><path d="M2 11h20"/></svg><div><strong>Install location</strong><p id="path" class="small"></p></div></div>'+
- '<label><input type="checkbox" id="shortcut">Create a desktop shortcut</label><label><input type="checkbox" id="launch" checked>Open Vale after installation</label>'+next(verb+' Vale')+'<p class="foot">Version 0.2.1 &nbsp; · &nbsp; Windows 64-bit &nbsp; · &nbsp; Current user</p></div>';
- $("#path").textContent=data.path;
- $("#next").onclick=()=>{ $("#next").disabled=true;send("install",{shortcut:$("#shortcut").checked,launch:$("#launch").checked}) };
-}
 let page=0;
 const prefs={engine:"Google",appearance:"System",block:true,saver:true,restore:false};
 function options(field,values){
@@ -106,6 +98,6 @@ function welcome(){
  $("#back").onclick=()=>{if(page){page--;welcome()}else send("finishWelcome",{skip:true})};
  $("#next").onclick=()=>{if(page<2){page++;welcome()}else{ $("#next").disabled=true;send("finishWelcome",prefs)}};
 }
-api.addEventListener("message",({data})=>{if(data.setup)installer(data);else if(data.welcome)welcome()});
+api.addEventListener("message",({data})=>{if(data.welcome)welcome()});
 send("welcomeReady");
 </script></body></html>

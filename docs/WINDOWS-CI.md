@@ -8,10 +8,10 @@ Open **Actions → Vale Windows tests and benchmarks → a run**. The job summar
 
 ## What runs
 
-- Rust tests and linting, followed by release packaging and NSIS checksum and payload verification.
+- Rust tests and linting, followed by release packaging and inspection of the x64 PE resources and byte-for-byte payload verification.
 - Benchmarks on the packaged executable without browser debugging, a test renderer, or real external websites. The benchmark precedes the native integration checks. Separate test steps run after a benchmark failure to aid diagnosis.
 - A native WebView2 test that installs a local MV3 content script, toggles it, checks its page effect, removes it and checks its absence. A second hostname on the loopback server records actual script requests. The test checks seven navigations, including global blocking off, a site exception, removal of the exception and removal of the custom domain rule. A cookie test verifies domain-specific deletion. The built-in domain list is covered by Rust policy tests. This does not measure live ad coverage.
-- Native portable and installed launches using temporary profiles. Setup cancellation, first-run cancellation, local JavaScript page titles and private history are checked through the Windows host. A disposable runner exercises silent install, locked-file failures, upgrade and uninstall. The installer UI controls are separately tested in Chromium with a simulated host.
+- Native portable and installed launches using temporary profiles. Setup cancellation, first-run cancellation, local JavaScript page titles and private history are checked through the Windows host. On a disposable runner, a native driver opens setup, cancels it, then opens it again and installs with launch unchecked. The harness checks locked-file failures, silent upgrade, uninstall and preservation of unrelated files.
 - Local UI tests using the Rust state bridge, onboarding checks and the sample extension's DOM checks. These do not replace native WebView2 tests.
 
 ## Benchmark protocol

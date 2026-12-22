@@ -5,7 +5,13 @@
 - Rust 1.100.1, x86_64 host, reported AMD EPYC 7763 CPU on a shared virtual machine. Cross-compiled for x86_64-pc-windows-gnu.
 - Fourteen Rust integration tests cover manifest changes, onboarding, request matching and custom rules, renderer failure handling, address parsing and blocked schemes, tab lifecycle, reordering, restore with 100 site tabs, private history suppression, history bounds, bookmark import and 10,000 mixed model operations.
 - The UI integration test runs the **embedded shell** in headless Chromium, with an IPC adapter talking to the Rust model. It checks widths of 720, 900, 1280, 1440 and 1920 logical pixels, local assets, no HTTP(S) requests, preferences, themes, custom shortcuts, markup escaping, open/close/reopen, search URL generation, bookmarking, filtering, tab grouping and collapse, pinning, profiles menu, keyboard suggestion selection, the extension review flow, per-domain cookie controls, tab recovery and ad-blocking options. The test adapter supplies simulated extension operations, cookie lists and the blocked count. It does not navigate the native website surface. The previews are captures of this test.
-- The NSIS package has been checked for its internal CRC and uncompressed contents. This is independent of a Windows installation test. The external WebView2 loader matched the corresponding 1.0.3800.47 NuGet file.
+- PE resource verification checks the installer architecture, application manifest, artwork, payload bytes and embedded x64 uninstaller. The external WebView2 loader matched the corresponding 1.0.3800.47 NuGet file.
+
+## Setup under Wine 11
+
+The cross-built 64-bit installer opened in an isolated Wine profile without WebView2. A Win32 test driver cancelled one launch and installed on the next with automatic launch unchecked. The installed files matched the packaged files. A separate open handle denying write and delete made both setup and uninstall return code 2. Silent upgrade succeeded after the handle closed. Removal kept an unrelated file. A separate launch with both options checked created Start menu and desktop shortcuts and opened a visible missing-runtime error from the installed browser. Removal cleared the shortcuts. The setup screenshot shows this native window under Wine.
+
+Wine cannot establish compatibility with Windows or supply WebView2 performance measurements. The MSVC build, actual engine and Windows tests still require a Windows runner.
 
 ## Rust model benchmark
 
@@ -27,10 +33,10 @@ The included Windows CI configuration and local smoke test have not run in this 
 7. Run the Windows-only native_extensions_and_filter test. It uses a new WebView2 environment, temporary MV3 content script, two test cookie domains and loopback sockets. Check that removing one domain preserves the other, that extension enablement and removal work, and that the test resource is suppressed. Verify blocking on and off on real sites and check permission resets.
 8. Exercise the interactive installer with each shortcut and launch combination. Test cancellation, upgrade, an existing profile, a missing runtime, and a locked executable. The disposable Windows workflow also covers unattended install, upgrade, browser launch and uninstall.
 
-## 0.2.1 status
+## 0.2.2 status
 
 - [x] Cross-build a Windows x64 executable and run Rust tests on Linux.
-- [x] Exercise the local browser and setup interfaces in Chromium. Test the onboarding choices at three viewport sizes. The captures show the actual UI documents rendered on Linux with test data.
+- [x] Exercise the local browser interface in Chromium. Test the onboarding choices at three viewport sizes. The captures show the actual UI documents rendered on Linux with test data.
 - [x] Exercise the sample manifest and its reading-time DOM script independently. The managed Chromium installation rejects loading unpacked extensions by policy. Loading the sample as an actual extension remains unverified.
 - [x] Cross-link the Windows test executable without executing it. Parse the PowerShell scripts and all workflow command blocks with PowerShell 7.4.13. Lint the GitHub Actions workflow with actionlint 1.7.7 and run the three Python benchmark accounting tests. These tests use fixture data.
 - [x] Add native Windows extension, cookie, filtering, startup, navigation, private history and installer checks to the source package.
@@ -49,7 +55,7 @@ The included Windows CI configuration and local smoke test have not run in this 
 
 | Windows x64 artifact | Bytes |
 | --- | ---: |
-| Vale.exe, stripped release | 1,992,704 |
-| Vale-Setup-x64.exe, compressed installer | 1,279,284 |
+| Vale.exe, stripped release | 1,988,096 |
+| Vale-Setup-x64.exe, native installer | 3,586,048 |
 
 Both sizes exclude the separately installed Evergreen runtime, profile data and caches. The installer includes the WebView2 loader, notices and documentation. Its unpacked payload was checked against the distribution folder. These are unsigned test builds.

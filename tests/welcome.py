@@ -1,4 +1,4 @@
-"""Exercise the exact UI source and both WebView2 message contracts."""
+"""Exercise the exact UI source and the welcome message contract."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import shutil,sys
@@ -19,16 +19,6 @@ with sync_playwright() as pw:
         if len(sys.argv)>1:page.screenshot(path=str(Path(sys.argv[1])/(name+".png")),animations="disabled",timeout=60000)
     def last():return page.evaluate("sent.at(-1)")
     assert last()=={"cmd":"welcomeReady"}
-    page.evaluate("data=>dispatch(data)",{"setup":True,"path":r"C:\Users\Alex\AppData\Local\Programs\Vale"})
-    capture("Setup")
-    page.check("#shortcut")
-    page.uncheck("#launch")
-    page.click("#next")
-    assert last()=={"cmd":"install","shortcut":True,"launch":False}
-    page.evaluate("data=>dispatch(data)",{"setup":True,"update":True,"path":"C:/Users/Alex/AppData/Local/Programs/Vale"})
-    assert page.locator("h1").inner_text()=="Update Vale"
-    page.click("#next")
-    assert last()=={"cmd":"install","shortcut":False,"launch":True}
     page.evaluate("dispatch({welcome:true})")
     capture("Welcome")
     page.click("#back")
@@ -49,5 +39,5 @@ with sync_playwright() as pw:
     page.click("#next")
     assert last()==dict(cmd="finishWelcome",engine="DuckDuckGo",appearance="Dark",block=True,saver=True,restore=True)
     assert not errors,errors
-    print("Setup and onboarding checks passed")
+    print("Onboarding checks passed")
     browser.close()
