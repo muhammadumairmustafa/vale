@@ -89,6 +89,8 @@ pub struct Profile {
     pub suggestions: bool,
     pub system: bool,
     pub compact: bool,
+    pub dense: bool,
+    pub clock: bool,
     pub accent: String,
     pub home_button: bool,
     pub tracking: String,
@@ -136,6 +138,8 @@ impl Default for Profile {
             suggestions: true,
             system: false,
             compact: false,
+            dense: false,
+            clock: true,
             accent: "blue".into(),
             home_button: true,
             tracking: "balanced".into(),
@@ -506,6 +510,8 @@ impl Browser {
             "system" => p.system = !p.system,
             "home_button" => p.home_button = !p.home_button,
             "frequent" => p.frequent = !p.frequent,
+            "dense" => p.dense = !p.dense,
+            "clock" => p.clock = !p.clock,
             "compact" => p.compact = !p.compact,
             "accent" if matches!(text, "blue" | "purple" | "green" | "orange") => {
                 p.accent = text.into()
@@ -609,7 +615,7 @@ impl Browser {
                 }
             }
             "unpin" => p.shortcuts.retain(|l| l.url != text),
-            "theme" if matches!(text, "dawn" | "night" | "plain" | "custom") => {
+            "theme" if matches!(text, "dawn" | "dusk" | "night" | "plain" | "custom") => {
                 p.wallpaper = text.into()
             }
             "engine" if matches!(text, "Google" | "DuckDuckGo" | "Bing") => p.engine = text.into(),

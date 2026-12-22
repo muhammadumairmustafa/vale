@@ -41,10 +41,19 @@ jobs:
           python scripts/check-setup.py
       - name: Verify memory accounting and statistics
         run: python tests/test_benchmark.py
+      - name: Check out the 0.2.3 reference build
+        uses: actions/checkout@v4
+        with:
+          ref: ad111a90896ff0720f1d8dfbfac14a048971414e
+          path: reference
+          persist-credentials: false
+      - name: Build reference with the same compiler
+        working-directory: reference
+        run: cargo build --locked --release --bin vale-browser
       - name: Benchmark packaged Vale and WebView2
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 10
-        run: python scripts/benchmark.py dist/Vale/Vale.exe --out reports
+        run: python scripts/benchmark.py dist/Vale/Vale.exe --baseline reference/target/release/vale-browser.exe --out reports
       - name: Exercise real WebView2 extensions, cookies and request blocking
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 6

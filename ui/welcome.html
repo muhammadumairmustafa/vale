@@ -9,7 +9,7 @@
 main{display:grid;grid-template-columns:43% 57%;height:100vh}
 aside{position:relative;background:#255bc0;overflow:hidden}
 aside>svg{position:absolute;width:100%;height:100%;inset:0}
-.brand{position:absolute;left:9%;top:7%;display:flex;align-items:center;gap:10px;color:white;font-weight:650;font-size:30px;letter-spacing:-1.5px}
+.brand{position:absolute;left:9%;top:7%;display:flex;align-items:center;gap:10px;color:#123453;font-weight:650;font-size:30px;letter-spacing:-1.5px}
 .brand svg{width:40px;height:40px;border-radius:50%;box-shadow:0 3px 12px #00286947}
 section{position:relative;display:grid;place-items:center;overflow:auto;padding:56px clamp(32px,5.4vw,92px) 40px}
 #screen{width:100%;max-width:440px}
@@ -34,8 +34,8 @@ input{accent-color:#295cf0;margin:0;width:17px;height:17px}
 .next svg,.choice svg{width:19px;height:19px}
 .foot{margin-top:16px;font-size:12px;text-align:center;color:#66758a}
 .steps{display:flex;gap:6px;margin-bottom:24px}
-.steps i{width:24px;height:5px;border-radius:9px;background:#dbe3f6}
-.steps i.done{background:#275ce2}
+.steps i{flex:1;height:4px;border-radius:9px;background:#dbe3f6}
+.steps i.done{background:#285ad1}
 .options{display:grid;gap:9px;margin-top:24px}
 .choice{height:56px;border-radius:13px;border:1.5px solid #dce2ef;display:flex;align-items:center;padding:0 16px;gap:15px;text-align:left;font-size:15px;font-weight:500}
 .choice:hover{background:#f4f7fe}
@@ -60,7 +60,7 @@ input{accent-color:#295cf0;margin:0;width:17px;height:17px}
 <aside aria-hidden="true"><!--VALLEY--><div class="brand"><!--ICON-->Vale</div></aside>
 <section><div id="screen" aria-live="polite"></div></section>
 </main>
-<header><div id="drag"></div><button id="min" title="Minimize">−</button><button id="close" title="Close">×</button></header>
+<header><div id="drag"></div><button aria-label="Minimize" id="min" title="Minimize">−</button><button aria-label="Close" id="close" title="Close">×</button></header>
 <script>
 "use strict";
 const api=window.chrome.webview;
@@ -81,9 +81,9 @@ function toggle(id,name,description){
 }
 function welcome(){
  const copy=[
-  ["Make Vale yours","Choose where searches go. Address bar suggestions stay on this device."],
-  ["Set your look","Choose a theme for tabs and menus. You can change it anytime in Settings."],
-  ["Ready to browse","Choose how Vale handles ads, memory and tabs."]
+  ["Choose your search","Pick a default search engine. Address suggestions stay on this device."],
+  ["Pick a color mode","Choose a theme for tabs and menus. You can change it anytime in Settings."],
+  ["Make Vale yours","Choose how Vale handles ads, memory and tabs."]
  ][page];
  const field=page===0?"engine":"appearance";
  const body=page===0?options(field,[["Google",'<span class="symbol" style="--c:#3875ef">G</span>'],["DuckDuckGo",'<span class="symbol" style="--c:#df5634">D</span>'],["Bing",'<span class="symbol" style="--c:#008b93">b</span>']]):

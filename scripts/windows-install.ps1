@@ -49,7 +49,7 @@ foreach ($pass in 1,2) {
     }
     if ((Get-FileHash "$dir\Vale.exe").Hash -ne $expected) {throw 'Locked upgrade modified the installed binary'}
   }
-  if ((Get-ItemProperty $reg).DisplayVersion -ne '0.2.3') { throw 'Missing uninstall record' }
+  if ((Get-ItemProperty $reg).DisplayVersion -ne '0.3.0') { throw 'Missing uninstall record' }
   if ((Get-ItemProperty 'HKCU:\Software\RegisteredApplications').Vale -ne 'Software\Clients\StartMenuInternet\Vale\Capabilities') {throw 'Missing browser registration'}
 }
 python "$PSScriptRoot\windows-smoke.py" "$dir\Vale.exe"

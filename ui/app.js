@@ -1,6 +1,7 @@
 "use strict";
 const art = {/*ART*/};
 const paths = {
+  mountain: "M2 19 10 5l5 9 3-5 5 10H2Zm5-9 3 2 3-2",
   shield: "M12 2l8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5zM8.5 11.5l2.5 2.5 4.5-5",
   extensions:
     "M4 4h5a3 3 0 1 1 6 0h4v5a3 3 0 1 1 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 0 0-6Z",
@@ -68,6 +69,82 @@ const esc = (s) =>
         c
       ],
   );
+// One compact vector scene, recolored locally. No wallpaper service.
+const scenes = {
+  dawn: "Alpine Lake",
+  dusk: "Rose Valley",
+  night: "Blue Hour",
+  plain: "Plain",
+  custom: "My photo",
+};
+const skyColors = [
+  "8ec6f4",
+  "c4e6fb",
+  "ffe4c9",
+  "ffbb95",
+  "fff3bc",
+  "ffe7be",
+  "ffcab1",
+  "fffde0",
+  "fff9e7",
+  "ffe3bd",
+  "8dc9dc",
+  "3366a6",
+  "8a9ade",
+  "ffcfb0",
+  "3874b2",
+  "699bca",
+  "1d5793",
+  "193970",
+  "6c89c3",
+  "adc6e8",
+  "3267a3",
+  "28578d",
+  "1c467b",
+  "12345c",
+  "0a2342",
+];
+function landscape(colors) {
+  const svg = atob(art.dawn.split(",")[1]);
+  const tint = Object.fromEntries(skyColors.map((hex, i) => [hex, colors[i]]));
+  return (
+    "data:image/svg+xml;base64," +
+    btoa(
+      svg.replace(/#([a-f0-9]{6})/gi, (value, hex) =>
+        tint[hex] ? "#" + tint[hex] : value,
+      ),
+    )
+  );
+}
+art.night = landscape(
+  "111b48 304e93 745ea8 e99793 898dff 837af6 6470c2 e4f6ff 7b96e5 b9a7e7 436bab 152b65 6b68ae a38aca 384386 525f9b 242e71 15163c 5559a2 878bcc 2e3773 20285e 192355 101738 090f2a".split(
+    " ",
+  ),
+);
+art.dusk = landscape(
+  "efaca9 ffcdb5 ffe8b8 f7a986 fff3aa ffe79c ffafa0 fffbd8 fff8db f9daa9 e3949c 775884 b97799 ffb994 955381 c4798b 703a72 452657 a75e86 d78594 844879 652e62 502654 39214a 211333".split(
+    " ",
+  ),
+);
+$("#identity img").src = art.vale;
+let tick;
+function updateClock() {
+  clearTimeout(tick);
+  if ($("#home").hidden || document.hidden || !profile?.clock) return;
+  const now = new Date();
+  $("#clock").textContent = now.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  $("#today").textContent = now.toLocaleDateString([], {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+  tick = setTimeout(updateClock, 60020 - (Date.now() % 60000));
+}
+document.addEventListener("visibilitychange", updateClock);
 function fav(url) {
   if (!url) return '<span class="fav">' + icon("globe") + "</span>";
   let host;
@@ -86,7 +163,7 @@ function fav(url) {
 }
 $$("[data-icon]").forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
 $$("button[title]").forEach((el) => el.setAttribute("aria-label", el.title));
-$("[data-do=bookmarks]").innerHTML = icon("folder") + "All bookmarks";
+$("#bar [data-do=bookmarks]").innerHTML = icon("folder") + "All bookmarks";
 let state,
   tab,
   profile,
@@ -129,6 +206,7 @@ function dismiss() {
 function show(name, html, anchor, wide = false) {
   dismiss();
   popup = name;
+  panel.dataset.view = name;
   panel.classList.toggle("wide", wide);
   panel.innerHTML = html;
   panel.hidden = false;
@@ -186,6 +264,7 @@ function render(data) {
   tab = data.tabs.find((t) => t.id === data.active);
   const switched = prev?.active !== data.active;
   const home = !tab.url;
+  const homeChanged = $("#home").hidden === home;
   const activeBlock =
     profile.adblock &&
     (!tab.url ||
@@ -202,6 +281,7 @@ function render(data) {
   if (switched) {
     dismiss();
     query.value = "";
+    preparedAt = -Infinity;
   }
   if (switched || !same(prev?.tabs, data.tabs)) {
     tabs.innerHTML = data.tabs
@@ -231,7 +311,11 @@ function render(data) {
                     ? '<span class="fav"><img alt="" src="data:image/png;base64,' +
                       esc(t.favicon) +
                       '"></span>'
-                    : fav(t.url)) +
+                    : t.url
+                      ? fav(t.url)
+                      : '<span class="fav"><img alt="" src="' +
+                        art.vale +
+                        '"></span>') +
           '<span class="label" dir="auto">' +
           esc(t.title) +
           '</span><button data-do="close" aria-label="Close tab" title="Close tab">' +
@@ -254,6 +338,12 @@ function render(data) {
         ? "P"
         : "V";
   $("#home").hidden = !home;
+  if (switched || !old || old.clock !== profile.clock || homeChanged) {
+    $("#clock").hidden = $("#today").hidden = !profile.clock;
+    updateClock();
+  }
+  document.body.classList.toggle("dense", profile.dense);
+  document.body.classList.toggle("loading", Boolean(tab.loading && !home));
   $("#recovery").hidden = !tab.crashed;
   if (switched || document.activeElement !== addr) {
     addr.value = tab.url;
@@ -282,6 +372,8 @@ function render(data) {
     marks();
   }
   if (old?.wallpaper !== profile.wallpaper) {
+    $("#scene").textContent = scenes[profile.wallpaper] || "Landscape";
+    $("#home").dataset.scene = profile.wallpaper;
     $("#home").style.backgroundImage =
       profile.wallpaper === "plain"
         ? "none"
@@ -291,15 +383,15 @@ function render(data) {
   if (old?.engine !== profile.engine) {
     addr.placeholder = query.placeholder =
       "Search " + profile.engine + " or type a URL";
-    $("#brand").innerHTML =
-      profile.engine === "Google"
-        ? '<img alt="Google" src="' + art.google + '">'
-        : esc(profile.engine);
+    $("#engine").innerHTML =
+      profile.engine === "Google" ? fav("https://google.com") : icon("search");
   }
   if (
     !same(old?.shortcuts, profile.shortcuts) ||
     old?.frequent !== profile.frequent ||
-    profile.frequent
+    (profile.frequent &&
+      home &&
+      (homeChanged || !same(old?.history, profile.history)))
   ) {
     const shortcuts = profile.frequent
       ? [...profile.history]
@@ -485,7 +577,7 @@ function settings() {
     "</select></label>";
   const block = (name, html) =>
     '<section class="setting"><h3>' + name + "</h3>" + html + "</section>";
-  const palette = ["dawn", "night", "plain"];
+  const palette = ["dawn", "dusk", "night", "plain"];
   if (art.custom) palette.push("custom");
   const themes =
     '<div class="themes">' +
@@ -501,7 +593,7 @@ function settings() {
             ? "url(" + art[k] + ")"
             : "linear-gradient(#cedbf6,#7587a8)") +
           '">' +
-          ["Summit", "Starlight", "Plain", "My photo"][i] +
+          ["Lake", "Rose", "Night", "Plain", "Photo"][i] +
           "</button>",
       )
       .join("") +
@@ -526,6 +618,8 @@ function settings() {
           check("dark", "Dark mode") +
           check("bar", "Show bookmarks bar") +
           check("home_button", "Show home button") +
+          check("dense", "Compact toolbar") +
+          check("clock", "Clock and date") +
           check("compact", "Minimal new tab") +
           check("frequent", "Use frequently visited pages"),
       ) +
@@ -570,7 +664,7 @@ function settings() {
         "Help and system",
         row("keys", "Keyboard shortcuts", "", "tabs") +
           row("resetPanel", "Reset settings…", "", "reload") +
-          "<p>Vale 0.2.3 · Microsoft Edge WebView2<br>English · System text and motion preferences</p>",
+          "<p>Vale 0.3.0 · Microsoft Edge WebView2<br>English · System text and motion preferences</p>",
       ),
     $("[data-do=menu]"),
     true,
@@ -1008,6 +1102,20 @@ function act(cmd, el, id) {
         el,
       );
       break;
+    case "scene": {
+      const cycle = [
+        "dawn",
+        "dusk",
+        "night",
+        "plain",
+        ...(art.custom ? ["custom"] : []),
+      ];
+      send(
+        "theme",
+        cycle[(cycle.indexOf(profile.wallpaper) + 1) % cycle.length],
+      );
+      break;
+    }
     case "customize":
       settings();
       break;
@@ -1454,6 +1562,15 @@ tabs.onwheel = (e) => (tabs.scrollLeft += e.deltaY);
 $("#drag").onmousedown = (e) => {
   if (!e.button) send(e.detail === 2 ? "maximize" : "drag");
 };
+// Send no typed text to the host until the user submits the address.
+let preparedAt = -Infinity;
+function preparePage(event) {
+  if (!tab || tab.url || state.private || !event.target.value.trim()) return;
+  if (performance.now() - preparedAt < 10000) return;
+  preparedAt = performance.now();
+  send("preparePage");
+}
+for (const field of [addr, query]) field.addEventListener("input", preparePage);
 addr.onfocus = () => addr.select();
 function highlight(value, term) {
   const i = value.toLowerCase().indexOf(term);
@@ -1598,7 +1715,9 @@ bridge.addEventListener("message", ({ data }) => {
     const firstRender = !state;
     render(data);
     if (firstRender) {
-      requestAnimationFrame(() => requestAnimationFrame(() => send("toolbarReady")));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => send("toolbarReady")),
+      );
     }
   }
 });

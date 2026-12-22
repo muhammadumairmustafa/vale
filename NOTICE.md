@@ -1,4 +1,4 @@
-# Vale 0.2.3 notices
+# Vale 0.3.0 notices
 
 Vale is an independent browser project. Google, Microsoft, and the other companies represented by shortcut icons have no affiliation with this release. Product names and marks belong to their owners.
 
@@ -10,9 +10,4 @@ The licenses directory includes Microsoft WebView2 notices, Bill Avery's webview
 
 ## New tab artwork
 
-These photos were obtained from Unsplash under the [Unsplash License](https://unsplash.com/license).
-
-- [Summit, mountain landscape](https://images.unsplash.com/photo-1506905925346-21bda4d32df4)
-- [Starlight, night sky](https://images.unsplash.com/photo-1519681393784-d120267933ba)
-
-The supplied Google search identifier comes from https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png. Google product shortcut icons come from https://ssl.gstatic.com/images/branding/product/2x/ for Gmail, Drive, Docs and Calendar. Other website shortcut icons were obtained through https://www.google.com/s2/favicons for the domains named in ui/art. They identify actual destinations. Review branding permissions before public redistribution. The Vale icon, alpine setup illustration and browser controls are original to this project.
+The lake landscape and its color variations were created for Vale. Google product shortcut icons come from https://ssl.gstatic.com/images/branding/product/2x/ for Gmail, Drive, Docs and Calendar. Other website shortcut icons were obtained through https://www.google.com/s2/favicons for the domains named in ui/art. They identify actual destinations. Review branding permissions before public redistribution. The Vale icon, alpine setup illustration and browser controls are original to this project.

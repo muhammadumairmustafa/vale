@@ -52,6 +52,7 @@ fn main() {
     for path in files {
         let name = path.file_stem().unwrap().to_str().unwrap();
         let format = path.extension().unwrap().to_str().unwrap();
+        let format = if format == "svg" { "svg+xml" } else { format };
         let data = STANDARD.encode(fs::read(&path).unwrap());
         images.push(format!("'{name}':'data:image/{format};base64,{data}'"));
     }

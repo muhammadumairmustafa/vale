@@ -278,3 +278,17 @@ fn manifest_review_catches_changes_beyond_permission_labels() {
     fs::remove_file(manifest).unwrap();
     fs::remove_dir(dir).unwrap();
 }
+
+#[test]
+fn dashboard_preferences_migrate_and_persist() {
+    let old: Profile = serde_json::from_str(r#"{"wallpaper":"night","welcomed":true}"#).unwrap();
+    assert!(old.clock && !old.dense && old.welcomed);
+    let mut b = Browser::new(old, false);
+    b.act(&json!({"cmd":"dense"}));
+    b.act(&json!({"cmd":"clock"}));
+    b.act(&json!({"cmd":"theme","text":"dusk"}));
+    b.act(&json!({"cmd":"theme","text":"invalid"}));
+    let saved = b.snapshot();
+    assert_eq!(saved.wallpaper, "dusk");
+    assert!(saved.dense && !saved.clock);
+}

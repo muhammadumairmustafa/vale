@@ -1,6 +1,14 @@
-# Vale Browser 0.2.3
+# Vale Browser 0.3.0
 
 A Windows x64 desktop browser with a Rust application core, a Chrome-style tab strip, and Microsoft Edge WebView2 for web pages. This is a development preview. The Windows workflow builds the x64 executable and installer with MSVC. Review the validation notes before using this preview for sensitive work.
+
+## New in 0.3
+
+- Floating tabs, a compact toolbar option, redesigned settings, and coordinated setup and welcome artwork.
+- Choose Alpine Lake, Rose Valley, Blue Hour, a plain background or your own picture. Click the landscape name to switch. The clock and date can be hidden in Customize Vale.
+- When you open a link from Windows, the active page can start alongside the toolbar. Vale installs the site filtering policy before navigating.
+- Typing on a new tab in an ordinary window prepares one empty WebView2 controller. No address or search text goes into this preparation request. The controller is reused on submission or released after 12 seconds. Private windows skip this optimization.
+- The benchmark workflow builds 0.2.3 on the same runner and alternates the two versions. See docs/WINDOWS-CI.md for what is measured.
 
 ## Run
 
@@ -14,7 +22,7 @@ The binaries are unsigned. Windows may display a publisher warning. The source p
 
 ### If setup closes immediately
 
-Use the 0.2.3 x64 installer. Version 0.2.1 launched a temporary browser before it could show the install screen. Setup now uses Windows controls. Version 0.2.3 also fixes a WebView2 navigation check that could keep the browser from showing the welcome screen or toolbar. Close existing Vale windows before updating. If the browser itself fails after installation, install or repair the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and reopen Vale from Start. These development builds are unsigned. If Windows blocks execution, review the warning and verify the source and checksum. The portable ZIP is a separate option. Extract the entire folder before launching Vale.exe.
+Use the 0.3.0 x64 installer. Version 0.2.1 launched a temporary browser before it could show the install screen. Setup now uses Windows controls. Version 0.2.3 fixed a WebView2 navigation check that could keep the browser from showing the welcome screen or toolbar. Close existing Vale windows before updating. If the browser itself fails after installation, install or repair the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and reopen Vale from Start. These development builds are unsigned. If Windows blocks execution, review the warning and verify the source and checksum. The portable ZIP is a separate option. Extract the entire folder before launching Vale.exe.
 
 ## Using Vale
 

@@ -8,6 +8,9 @@ if os.name=="nt": exe=exe.with_suffix(".exe")
 html = subprocess.check_output([exe,"--html"]).decode()
 proc = subprocess.Popen([exe],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
 def action(msg):
+    if msg["cmd"]=="preparePage":
+        assert msg["text"]==""
+        return None
     if msg["cmd"] in ("layout","toolbarReady"): return None
     if msg["cmd"]=="blockCount":return {"blocked":0}
     if msg["cmd"]=="extensions":return {"extensions":[]}
@@ -50,6 +53,13 @@ with sync_playwright() as pw:
         page.set_viewport_size({"width":w,"height":h})
         assert page.evaluate("document.body.scrollWidth === innerWidth && document.querySelector('#omni').clientWidth>200")
     capture("Vale")
+    assert page.inner_text("#clock") and page.inner_text("#today")
+    page.click("#scenery")
+    page.wait_for_selector('#home[data-scene=dusk]')
+    capture("Rose")
+    for scene in ["night","plain","dawn"]:
+        page.click("#scenery")
+        page.wait_for_selector(f'#home[data-scene={scene}]')
     page.click('nav [data-do=extensions]')
     page.wait_for_selector("text=No extensions in this profile.")
     capture("Extensions")
@@ -80,6 +90,12 @@ with sync_playwright() as pw:
     capture("Menu")
     page.click('#panel [data-do=customize]')
     capture("Settings")
+    page.check('[data-setting=dense]')
+    page.uncheck('[data-setting=clock]')
+    page.wait_for_selector("body.dense #clock[hidden]",state="attached")
+    assert page.locator("nav").bounding_box()["height"] < 40
+    page.check('[data-setting=clock]')
+    page.uncheck('[data-setting=dense]')
     page.click("[data-do=cookieList]")
     page.fill("#cookieSearch","test")
     assert page.locator("[data-cookiedomain]").count()==1

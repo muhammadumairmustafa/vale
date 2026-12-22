@@ -100,15 +100,17 @@
       </div>
     </header>
     <main id="home">
+      <div id="identity"><img alt="" />Vale</div>
       <aside>
-        <button data-url="https://mail.google.com/">Gmail</button
-        ><button data-url="https://images.google.com/">Images</button
-        ><button data-do="apps" data-icon="apps" title="Google apps"></button>
+        <button data-do="history" title="History" data-icon="history"></button>
+        <button data-do="bookmarks" title="Bookmarks" data-icon="star"></button>
+        <button data-do="apps" data-icon="apps" title="Google apps"></button>
       </aside>
       <section>
-        <div id="brand"></div>
+        <time id="clock"></time>
+        <div id="today"></div>
         <div id="search">
-          <span data-icon="search"></span>
+          <span id="engine"></span>
           <input
             id="query"
             aria-label="Search the web"
@@ -119,6 +121,10 @@
         </div>
         <div id="shortcuts"></div>
       </section>
+      <button id="scenery" data-do="scene" title="Switch landscape">
+        <span data-icon="mountain"></span><span id="scene"></span
+        ><span data-icon="forward"></span>
+      </button>
       <button id="customize" data-do="customize">
         <span data-icon="pencil"></span>Customize Vale
       </button>

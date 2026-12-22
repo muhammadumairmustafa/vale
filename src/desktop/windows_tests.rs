@@ -301,3 +301,117 @@ fn native_cookie_removal() -> Result<()> {
     let _ = fs::remove_dir_all(root);
     Ok(())
 }
+
+/// Compare the commit-to-paint path in the same environment, with and without
+/// time to prepare a blank controller. No external pages or automation ports.
+#[test]
+#[ignore = "requires an installed Windows WebView2 runtime"]
+fn native_typed_navigation() -> Result<()> {
+    let root = std::env::temp_dir().join(format!(
+        "vale-type-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_millis()
+    ));
+    fs::create_dir_all(&root)?;
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let url = format!("http://{}/", listener.local_addr()?);
+    listener.set_nonblocking(true)?;
+    let requests = Arc::new(AtomicUsize::new(0));
+    let counter = requests.clone();
+    let server = std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(90);
+        while counter.load(Ordering::SeqCst) < 11 && Instant::now() < deadline {
+            let Ok((mut stream, _)) = listener.accept() else {
+                std::thread::sleep(Duration::from_millis(2));
+                continue;
+            };
+            let count = counter.clone();
+            std::thread::spawn(move || {
+                let _ = stream.set_nonblocking(false);
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+                let mut buf = [0; 4096];
+                let Ok(n) = stream.read(&mut buf) else { return };
+                if !buf[..n].starts_with(b"GET /typed") {
+                    return;
+                }
+                count.fetch_add(1, Ordering::SeqCst);
+                let body="<title>Loading</title><link rel=icon href=data:,><main>Vale</main><script>requestAnimationFrame(()=>requestAnimationFrame(()=>document.title='Painted'))</script>";
+                let _=write!(stream,"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",body.len());
+            });
+        }
+    });
+    unsafe {
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+        let mut app = App {
+            frame: Frame::new()?,
+            first: false,
+            policy: Default::default(),
+            service: None,
+            deferred: vec![],
+            review: None,
+            env: view::environment(&root.join("web"), true)?,
+            b: Browser::new(Profile::default(), false),
+            profile: root.join("profile.json"),
+            shell: None,
+            pages: HashMap::new(),
+            pending: HashSet::new(),
+            prepared: None,
+            ready: true,
+            saved: vec![],
+            persona: "Default".into(),
+            secondary: false,
+        };
+        app.sync_policy()?;
+        let h = app.frame.hwnd;
+        let _ = ShowWindow(h, SW_SHOW);
+        // Exclude one initial renderer launch, then alternate paired trials.
+        for n in 0..11 {
+            if n > 0 {
+                app.command(json!({"cmd":"new"}))?;
+            }
+            let active = app.b.active;
+            let prepared = matches!(n, 1 | 4 | 5 | 8 | 9);
+            let created = || {
+                until(|event| match event {
+                    Event::Created(id, _) if id == active => Some(event),
+                    _ => None,
+                })
+            };
+            if prepared {
+                app.command(json!({"cmd":"preparePage"}))?;
+                app.handle(created()?)?;
+                assert!(app.prepared.is_some());
+            }
+            assert_eq!(requests.load(Ordering::SeqCst), n);
+            let start = Instant::now();
+            app.command(json!({"cmd":"go","text":format!("{url}typed{n}")}))?;
+            app.handle(created()?)?;
+            assert!(app.prepared.is_none());
+            let page = &app.pages[&active];
+            until(|event| {
+                if matches!(event,Event::Update(id,_) if id==active) {
+                    let mut title = PWSTR::null();
+                    if page.web.DocumentTitle(&mut title).is_ok() && take_pwstr(title) == "Painted"
+                    {
+                        return Some(());
+                    }
+                }
+                None
+            })?;
+            println!(
+                "Typed navigation {n} prepared={prepared} elapsed_us={}",
+                start.elapsed().as_micros()
+            );
+            assert_eq!(requests.load(Ordering::SeqCst), n + 1);
+            app.pages.clear();
+        }
+        server.join().unwrap();
+        drop(app);
+        DestroyWindow(h)?;
+        CoUninitialize();
+    }
+    let _ = fs::remove_dir_all(root);
+    Ok(())
+}

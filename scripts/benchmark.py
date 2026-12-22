@@ -176,6 +176,7 @@ def report(rows, metadata):
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path)
+    parser.add_argument("--baseline", type=Path, help="Optional Vale 0.2.3 binary for matched trials")
     parser.add_argument("--out", default=Path("reports"), type=Path)
     args = parser.parse_args()
     if sys.platform != "win32":
@@ -186,32 +187,47 @@ def run():
                 "cpu": platform.processor(), "ram_bytes": psutil.virtual_memory().total,
                 "sha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
                 "commit": os.environ.get("GITHUB_SHA"), "image": os.environ.get("ImageVersion")}
+    binaries = {"current": exe}
+    if args.baseline:
+        binaries["baseline"] = args.baseline.resolve(strict=True)
+        metadata["baseline_sha256"] = hashlib.sha256(binaries["baseline"].read_bytes()).hexdigest()
     (args.out/"machine.json").write_text(json.dumps(metadata, indent=2), encoding="utf8")
     win = Windows()
-    rows = []
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, \
-         http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, \
-         (args.out/"launches.csv").open("w", newline="", encoding="utf8") as file:
+    from contextlib import ExitStack
+    rows = {key: [] for key in binaries}
+    writers = {}
+    with ExitStack() as stack:
+        tmp = stack.enter_context(tempfile.TemporaryDirectory(ignore_cleanup_errors=True))
+        server = stack.enter_context(http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture))
+        files = {key: stack.enter_context((args.out / filename).open("w", newline="", encoding="utf8"))
+                 for key, filename in [("current", "launches.csv"), ("baseline", "baseline.csv")]
+                 if key in binaries}
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            for workload, url in [("New tab", None), ("Local page", f"http://127.0.0.1:{server.server_port}/")]:
-                for i in range(8):
-                    root = Path(tmp, workload, str(min(2, i)))
+        stack.callback(server.shutdown)
+        for workload, url in [("New tab", None), ("Local page", f"http://127.0.0.1:{server.server_port}/")]:
+            for i in range(8):
+                # Alternate the launch order and never share a profile between versions.
+                order = list(binaries)
+                if i % 2:
+                    order.reverse()
+                for key in order:
+                    root = Path(tmp, key, workload, str(min(2, i)))
                     if i < 3:
                         (root/"Vale").mkdir(parents=True)
                         (root/"Vale/profile.json").write_text('{"welcomed":true}', encoding="utf8")
                     row = dict(workload=workload, profile="Fresh" if i < 3 else "Reused", run=i+1,
-                               **trial(win, exe, root, url))
-                    if not rows:
-                        writer = csv.DictWriter(file, fieldnames=list(row))
-                        writer.writeheader()
-                    writer.writerow(row)
-                    file.flush()
-                    print(row, flush=True)
-                    rows.append(row)
-        finally:
-            server.shutdown()
-    summary = report(rows, metadata)
+                               **trial(win, binaries[key], root, url))
+                    if not rows[key]:
+                        writers[key] = csv.DictWriter(files[key], fieldnames=list(row))
+                        writers[key].writeheader()
+                    writers[key].writerow(row)
+                    files[key].flush()
+                    print(key, row, flush=True)
+                    rows[key].append(row)
+    summary = report(rows["current"], metadata)
+    if args.baseline:
+        baseline = report(rows["baseline"], dict(metadata, sha256=metadata["baseline_sha256"]))
+        summary += "\n" + baseline.replace("## Vale Windows benchmark", "## Vale 0.2.3 on the same runner")
     (args.out/"benchmark.md").write_text(summary, encoding="utf8")
     if "GITHUB_STEP_SUMMARY" in os.environ:
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as output:

@@ -50,7 +50,16 @@ enum Event {
 }
 thread_local! {static EVENTS:RefCell<VecDeque<Event>>=const{RefCell::new(VecDeque::new())};}
 fn queue(hwnd: HWND, event: Event) {
-    EVENTS.with_borrow_mut(|q| q.push_back(event));
+    // A single navigation can queue source, history and title notifications
+    // together. They all read the latest snapshot when dispatched.
+    EVENTS.with_borrow_mut(|q| {
+        if let Event::Update(id, _) = &event {
+            if matches!(q.back(),Some(Event::Update(last,None)) if last==id) {
+                q.pop_back();
+            }
+        }
+        q.push_back(event);
+    });
     unsafe {
         let _ = PostMessageW(Some(hwnd), WM_APP, WPARAM(0), LPARAM(0));
     }
@@ -69,6 +78,7 @@ struct App {
     shell: Option<View>,
     pages: HashMap<u64, View>,
     pending: HashSet<u64>,
+    prepared: Option<(u64, ICoreWebView2Controller)>,
     ready: bool,
     saved: Vec<u8>,
     persona: String,
@@ -232,8 +242,34 @@ impl App {
         }
         Ok(())
     }
+    unsafe fn discard_prepared(&mut self) {
+        let _ = KillTimer(Some(self.frame.hwnd), 78);
+        if let Some((_, controller)) = self.prepared.take() {
+            let _ = controller.Close();
+        }
+    }
+    // Prepare one blank controller on typing. No URL, page listeners or
+    // network prediction until the user actually commits a navigation.
+    unsafe fn prepare_page(&mut self) {
+        let id = self.b.active;
+        if !self.ready
+            || self.first
+            || self.b.private
+            || !self.b.current().link.url.is_empty()
+            || self.prepared.is_some()
+            || !self.pending.insert(id)
+        {
+            return;
+        }
+        if view::create(&self.env, &self.frame, false, id).is_err() {
+            self.pending.remove(&id);
+        }
+    }
     unsafe fn reconcile(&mut self, focus: bool) -> Result<()> {
         let active = self.b.active;
+        if self.prepared.as_ref().is_some_and(|(id, _)| *id != active) {
+            self.discard_prepared();
+        }
         // Reconcile in one pass. Avoid repeated cross-process property writes
         // when an unrelated command (bookmark, theme, etc.) arrives.
         let mut live = HashSet::with_capacity(self.pages.len());
@@ -264,7 +300,10 @@ impl App {
             && !self.pages.contains_key(&active)
             && self.pending.insert(active)
         {
-            if let Err(err) = view::create(&self.env, &self.frame, self.b.private, active) {
+            if let Some((_, controller)) = self.prepared.take() {
+                let _ = KillTimer(Some(self.frame.hwnd), 78);
+                queue(self.frame.hwnd, Event::Created(active, Ok(controller)));
+            } else if let Err(err) = view::create(&self.env, &self.frame, self.b.private, active) {
                 self.pending.remove(&active);
                 return Err(err);
             }
@@ -278,6 +317,9 @@ impl App {
         Ok(())
     }
     unsafe fn state(&self) -> Result<()> {
+        if !self.ready {
+            return Ok(());
+        }
         let title = format!("{} — Vale", self.b.current().link.title);
         SetWindowTextW(self.frame.hwnd, &HSTRING::from(title))?;
         let mut data = serde_json::to_value(&self.b)?;
@@ -325,6 +367,16 @@ impl App {
                     for command in commands {
                         if let Err(err) = self.service_command(command) {
                             self.send(json!({"extensionError":err.to_string()}))?;
+                        }
+                    }
+                    return Ok(());
+                }
+                if id == self.b.active && self.b.current().link.url.is_empty() {
+                    if let Ok(ctrl) = result {
+                        self.discard_prepared();
+                        self.prepared = Some((id, ctrl));
+                        if SetTimer(Some(h), 78, 12000, None) == 0 {
+                            self.discard_prepared();
                         }
                     }
                     return Ok(());
@@ -582,6 +634,10 @@ impl App {
                 self.frame.popup = serde_json::from_value(data["box"].clone())?;
                 return self.resize();
             }
+            "preparePage" => {
+                self.prepare_page();
+                return Ok(());
+            }
             "toolbarReady" if self.ready => {
                 // Observable by Windows automation after the shell renders its initial state.
                 SetPropW(h, w!("Vale.ToolbarReady"), Some(HANDLE(std::ptr::without_provenance_mut(1))))?;
@@ -673,6 +729,7 @@ impl App {
         match effect {
             Effect::Quit => {
                 let _ = self.persist();
+                self.discard_prepared();
                 self.pages.clear();
                 self.shell.take();
                 DestroyWindow(h)?;
@@ -788,6 +845,7 @@ pub fn run() -> Result<i32> {
             shell: None,
             pages: HashMap::new(),
             pending: HashSet::new(),
+            prepared: None,
             ready: false,
             saved,
             persona,
@@ -798,11 +856,21 @@ pub fn run() -> Result<i32> {
         SetTimer(Some(app.frame.hwnd), 77, 20000, None);
         view::create(&app.env, &app.frame, private, 0)
             .map_err(|err| format!("Creating browser controls failed: {err}"))?;
+        // Begin the requested page while the trusted UI is still loading.
+        // Install profile policy first, including the very first subresource.
+        if !app.first && !app.b.current().link.url.is_empty() {
+            app.sync_policy()?;
+            app.reconcile(false)?;
+        }
         let mut msg = MSG::default();
         loop {
             let status = GetMessageW(&mut msg, None, 0, 0).0;
             if status <= 0 {
                 break;
+            }
+            if msg.message == WM_TIMER && msg.wParam.0 == 78 && msg.hwnd == app.frame.hwnd {
+                app.discard_prepared();
+                continue;
             }
             if msg.message == WM_TIMER
                 && msg.wParam.0 == 77
