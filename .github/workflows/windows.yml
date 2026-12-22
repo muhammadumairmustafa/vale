@@ -48,7 +48,7 @@ jobs:
       - name: Exercise real WebView2 extensions, cookies and request blocking
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 6
-        run: cargo test --locked --bin vale-browser native_extensions_and_filter -- --ignored --nocapture --test-threads=1
+        run: cargo test --locked --bin vale-browser native_ -- --ignored --nocapture --test-threads=1
       - name: Test unpacked portable build and private history
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

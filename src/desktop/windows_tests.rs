@@ -128,47 +128,6 @@ fn native_extensions_and_filter() -> Result<()> {
         })??;
         let v = View::attach(ctrl, h, 1)?;
         let p = resources::profile(&v.web)?;
-        // Ensure domain-level clearing leaves other domains untouched and never
-        // discloses cookie values to the shell.
-        let store = v.web.cast::<ICoreWebView2_2>()?.CookieManager()?;
-        for domain in ["one.example.org", "two.example.org"] {
-            let cookie = store.CreateCookie(
-                w!("vale"),
-                w!("private-value"),
-                &HSTRING::from(domain),
-                w!("/"),
-            )?;
-            store.AddOrUpdateCookie(&cookie)?;
-        }
-        let domains = || -> Result<Value> {
-            resources::cookies(h, &v.web, None)?;
-            until(|event| {
-                if let Event::Reply(data) = event {
-                    if data["cookieDomains"].is_object() {
-                        return Some(data["cookieDomains"].clone());
-                    }
-                }
-                None
-            })
-        };
-        let before = domains()?;
-        assert_eq!(before.as_object().unwrap().len(), 2);
-        assert!(!before.to_string().contains("private-value"));
-        let key = before
-            .as_object()
-            .unwrap()
-            .keys()
-            .find(|d| d.ends_with("one.example.org"))
-            .unwrap()
-            .clone();
-        resources::cookies(h, &v.web, Some(key.clone()))?;
-        until(|event| {
-            matches!(event,Event::Command(ref d) if d["cmd"]=="cookieList").then_some(())
-        })?;
-        let after = domains()?;
-        assert_eq!(after.as_object().unwrap().len(), 1);
-        assert!(after.get(key).is_none());
-        drop(store);
         let policy = filter::SharedPolicy::default();
         policy.borrow_mut().enabled = true;
         // Only this test adds a localhost rule. No external ad host is contacted.
@@ -183,7 +142,13 @@ fn native_extensions_and_filter() -> Result<()> {
             until(|event| matches!(event, Event::Update(1, Some(true))).then_some(()))?;
             let mut raw = PWSTR::null();
             v.web.DocumentTitle(&mut raw)?;
-            assert_eq!(take_pwstr(raw), expected, "navigation {n}");
+            let title = take_pwstr(raw);
+            println!(
+                "Navigation {n}: {title}, {} requests, {} blocked",
+                hits.load(Ordering::SeqCst),
+                v.blocked.get()
+            );
+            assert_eq!(title, expected, "navigation {n}");
             assert_eq!(
                 hits.load(Ordering::SeqCst),
                 requests,
@@ -245,6 +210,89 @@ fn native_extensions_and_filter() -> Result<()> {
         stop.store(true, Ordering::Relaxed);
         server.join().unwrap();
         drop(p);
+        drop(v);
+        drop(env);
+        DestroyWindow(h)?;
+        CoUninitialize();
+    }
+    let _ = fs::remove_dir_all(root);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires an installed Windows WebView2 runtime"]
+fn native_cookie_removal() -> Result<()> {
+    let root = std::env::temp_dir().join(format!(
+        "vale-cookie-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_millis()
+    ));
+    fs::create_dir_all(&root)?;
+    unsafe {
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+        let env = view::environment(&root.join("data"), true)?;
+        let frame = Frame::new()?;
+        let h = frame.hwnd;
+        view::create(&env, &frame, false, 1)?;
+        let ctrl = until(|event| {
+            if let Event::Created(1, c) = event {
+                Some(c)
+            } else {
+                None
+            }
+        })??;
+        let v = View::attach(ctrl, h, 1)?;
+        // Ensure domain-level clearing leaves other domains untouched and never
+        // discloses cookie values to the shell.
+        let store = v.web.cast::<ICoreWebView2_2>()?.CookieManager()?;
+        for domain in ["one.example.org", "two.example.org"] {
+            let cookie = store.CreateCookie(
+                w!("vale"),
+                w!("private-value"),
+                &HSTRING::from(domain),
+                w!("/"),
+            )?;
+            store.AddOrUpdateCookie(&cookie)?;
+        }
+        let domains = || -> Result<Value> {
+            resources::cookies(h, &v.web, None)?;
+            until(|event| {
+                if let Event::Reply(data) = event {
+                    if data["cookieDomains"].is_object() {
+                        return Some(data["cookieDomains"].clone());
+                    }
+                }
+                None
+            })
+        };
+        let before = domains()?;
+        assert_eq!(before.as_object().unwrap().len(), 2);
+        assert!(!before.to_string().contains("private-value"));
+        let key = before
+            .as_object()
+            .unwrap()
+            .keys()
+            .find(|d| d.ends_with("one.example.org"))
+            .unwrap()
+            .clone();
+        resources::cookies(h, &v.web, Some(key.clone()))?;
+        until(|event| {
+            matches!(event,Event::Command(ref d) if d["cmd"]=="cookieList").then_some(())
+        })?;
+        // Deletion and enumeration are separate IPC operations. Confirm that
+        // the backing store converges and the other domain remains present.
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut after = domains()?;
+        while after.get(&key).is_some() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(40));
+            after = domains()?;
+        }
+        let mut expected = before.clone();
+        expected.as_object_mut().unwrap().remove(&key);
+        assert_eq!(after, expected, "Exact-domain cookie removal");
+        drop(store);
         drop(v);
         drop(env);
         DestroyWindow(h)?;
