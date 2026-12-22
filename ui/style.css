@@ -1265,3 +1265,28 @@ aside button:hover {
   border-radius: 14px;
   background: var(--tint);
 }
+@container (max-height: 580px) or (max-width: 920px) {
+  #home:not(.plain) .tile .caption {
+    background: #102e51e6;
+    color: #fff;
+    padding: 2px 6px;
+    border-radius: 7px;
+    font-weight: 500;
+    text-shadow: none;
+  }
+  .tile:has([data-do="add"]) .caption {
+    font-size: 0;
+  }
+  .tile:has([data-do="add"]) .caption:after {
+    content: "Add";
+    font-size: 12px;
+  }
+}
+@container (max-width:850px) {
+  .tile {
+    width: 11.8%;
+  }
+  #shortcuts:has(.tile:nth-child(9)) .tile {
+    width: 9.45%;
+  }
+}

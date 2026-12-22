@@ -422,7 +422,7 @@ function render(data) {
         )
         .join("") +
       (!profile.frequent && profile.shortcuts.length < 10
-        ? '<div class="tile"><button data-do="add"><span class="fav">' +
+        ? '<div class="tile"><button data-do="add" aria-label="Add shortcut"><span class="fav">' +
           icon("plus") +
           '</span><span class="caption">Add shortcut</span></button></div>'
         : "");

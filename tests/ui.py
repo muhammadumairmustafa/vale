@@ -51,6 +51,11 @@ with sync_playwright() as pw:
     page.wait_for_function("document.images.length>4 && Array.from(document.images).every(x=>x.naturalWidth>0)")
     for w,h in [(720,520),(900,680),(1280,720),(1920,1080),(1440,900)]:
         page.set_viewport_size({"width":w,"height":h})
+        for name in ["#clock","#query","#scenery","#customize",".tile:last-child"]:
+            rect=page.locator(name).bounding_box()
+            assert 0 <= rect["x"] and rect["x"]+rect["width"] <= w and 0<=rect["y"] and rect["y"]+rect["height"] <=h, (w,h,name,rect)
+        if w==720: capture("Small")
+        if w==1920: capture("Wide")
         assert page.evaluate("document.body.scrollWidth === innerWidth && document.querySelector('#omni').clientWidth>200")
     capture("Vale")
     assert page.inner_text("#clock") and page.inner_text("#today")
@@ -94,6 +99,9 @@ with sync_playwright() as pw:
     page.uncheck('[data-setting=clock]')
     page.wait_for_selector("body.dense #clock[hidden]",state="attached")
     assert page.locator("nav").bounding_box()["height"] < 40
+    page.keyboard.press("Escape")
+    capture("Compact")
+    page.click("#customize")
     page.check('[data-setting=clock]')
     page.uncheck('[data-setting=dense]')
     page.click("[data-do=cookieList]")
