@@ -2,9 +2,15 @@
 use super::*;
 use windows::Win32::System::{ProcessStatus::*, Threading::*};
 
+pub struct Memory {
+    pub total: u64,
+    pub host: u64,
+    pub count: usize,
+    pub expected: usize,
+}
 /// Returns summed process working sets in bytes. Shared pages may be counted
 /// more than once. Never attribute a shared renderer to a particular tab.
-pub unsafe fn memory(env: &ICoreWebView2Environment) -> Result<(u64, usize)> {
+pub unsafe fn memory(env: &ICoreWebView2Environment) -> Result<Memory> {
     let infos = env.cast::<ICoreWebView2Environment8>()?.GetProcessInfos()?;
     let mut n = 0;
     infos.Count(&mut n)?;
@@ -16,6 +22,8 @@ pub unsafe fn memory(env: &ICoreWebView2Environment) -> Result<(u64, usize)> {
             ids.insert(pid as u32);
         }
     }
+    let expected = ids.len();
+    let mut host = 0;
     let mut bytes = 0;
     let mut seen = 0;
     for id in ids {
@@ -25,12 +33,20 @@ pub unsafe fn memory(env: &ICoreWebView2Environment) -> Result<(u64, usize)> {
             counters.cb = size;
             if GetProcessMemoryInfo(proc, &mut counters, size).is_ok() {
                 bytes += counters.WorkingSetSize as u64;
+                if id == std::process::id() {
+                    host = counters.WorkingSetSize as u64;
+                }
                 seen += 1;
             }
             let _ = CloseHandle(proc);
         }
     }
-    Ok((bytes, seen))
+    Ok(Memory {
+        total: bytes,
+        host,
+        count: seen,
+        expected,
+    })
 }
 pub unsafe fn profile(web: &ICoreWebView2) -> Result<ICoreWebView2Profile> {
     Ok(web.cast::<ICoreWebView2_13>()?.Profile()?)
@@ -73,7 +89,7 @@ impl App {
     pub unsafe fn sleep_background(&mut self, manual: bool) -> Result<()> {
         let h = self.frame.hwnd;
         let limit = self.b.profile.limit;
-        let pressure = limit > 0 && memory(&self.env)?.0 / 1048576 > limit;
+        let pressure = limit > 0 && memory(&self.env)?.total / 1048576 > limit;
         let mut power = windows::Win32::System::Power::SYSTEM_POWER_STATUS::default();
         let battery = self.b.profile.battery
             && windows::Win32::System::Power::GetSystemPowerStatus(&mut power).is_ok()

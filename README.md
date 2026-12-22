@@ -1,8 +1,15 @@
-# Vale Browser 0.3.0
+# Vale Browser 0.4.0
 
 A Windows x64 desktop browser with a Rust application core, a Chrome-style tab strip, and Microsoft Edge WebView2 for web pages. This is a development preview. The Windows workflow builds the x64 executable and installer with MSVC. Review the validation notes before using this preview for sensitive work.
 
-## New in 0.3
+## New in 0.4
+
+- Click the RAM badge beside Extensions for a short usage graph, separate Vale and WebView2 totals, tab states and a sleep control. The badge uses decimal MB and GB. Windows working sets include shared pages and may count them multiple times. Other windows sharing WebView2 processes can affect the estimate. Unreadable processes are excluded and flagged. Vale retains up to 45 samples in this window only. It samples every eight seconds while visible and skips process queries when minimized.
+- Open **Quick find** from the new tab page, the menu or Ctrl+K. Search open tabs, saved spaces, browser actions, bookmarks and history locally. Use ↑ and ↓ to choose a result, Enter to open it or Esc to cancel. Select the last result to navigate or search the web.
+- **Spaces** saves a named snapshot of the unique web pages in this window, up to 16 spaces with 40 pages each. Choose a space to reuse matching open tabs and load missing background pages on demand. Open its three-dot menu to view individual links or remove the snapshot. Spaces stay in the local profile and are unavailable in private windows.
+- Choose a specific tab from Recently closed in Spaces or reopen the last one with Ctrl+Shift+T. This list holds up to 20 entries in memory for this window. Clearing history empties the list.
+
+## Introduced in 0.3
 
 - Floating tabs, a compact toolbar option, redesigned settings, and coordinated setup and welcome artwork.
 - Choose Alpine Lake, Rose Valley, Blue Hour, a plain background or your own picture. Click the landscape name to switch. The clock and date can be hidden in Customize Vale.
@@ -22,7 +29,7 @@ The binaries are unsigned. Windows may display a publisher warning. The source p
 
 ### If setup closes immediately
 
-Use the 0.3.0 x64 installer. Version 0.2.1 launched a temporary browser before it could show the install screen. Setup now uses Windows controls. Version 0.2.3 fixed a WebView2 navigation check that could keep the browser from showing the welcome screen or toolbar. Close existing Vale windows before updating. If the browser itself fails after installation, install or repair the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and reopen Vale from Start. These development builds are unsigned. If Windows blocks execution, review the warning and verify the source and checksum. The portable ZIP is a separate option. Extract the entire folder before launching Vale.exe.
+Use the 0.4.0 x64 installer. Version 0.2.1 launched a temporary browser before it could show the install screen. Setup now uses Windows controls. Version 0.2.3 fixed a WebView2 navigation check that could keep the browser from showing the welcome screen or toolbar. Close existing Vale windows before updating. If the browser itself fails after installation, install or repair the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and reopen Vale from Start. These development builds are unsigned. If Windows blocks execution, review the warning and verify the source and checksum. The portable ZIP is a separate option. Extract the entire folder before launching Vale.exe.
 
 ## Using Vale
 
@@ -50,7 +57,8 @@ Open **Menu → Performance** for a working-set snapshot and manual suspension. 
 | Ctrl+N / Ctrl+Shift+N | Window / private window |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Ctrl+1 through 8 / Ctrl+9 | Indexed tab / last tab |
-| Ctrl+L / Ctrl+K | Select address |
+| Ctrl+L | Select address |
+| Ctrl+K | Quick find |
 | Alt+Left / Alt+Right | Back / forward |
 | Ctrl+R / F5 / Ctrl+Shift+R | Reload / reload / bypass cache |
 | Ctrl+D / Ctrl+Shift+B / Ctrl+Shift+O | Bookmark / toggle bar / manager |

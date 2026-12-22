@@ -11,7 +11,7 @@
 #include "payload.h"
 
 #define APP L"Vale"
-#define VERSION L"0.3.0"
+#define VERSION L"0.4.0"
 #define CLIENT L"Software\\Clients\\StartMenuInternet\\Vale"
 #define PROG L"Software\\Classes\\ValeHTML"
 #define UNINST L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Vale"

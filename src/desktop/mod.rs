@@ -436,7 +436,10 @@ impl App {
                     }
                     return Ok(());
                 }
-                if matches!(action, "focus" | "new" | "history" | "bookmarks" | "tabs") {
+                if matches!(
+                    action,
+                    "focus" | "commands" | "new" | "history" | "bookmarks" | "tabs"
+                ) {
                     if self.frame.full.is_some() {
                         self.frame.fullscreen()?;
                     }
@@ -594,8 +597,11 @@ impl App {
             }
             "sleep" => return self.sleep_background(true),
             "memory" => {
-                let (bytes, count) = resources::memory(&self.env)?;
-                return self.send(json!({"memory":bytes,"processes":count}));
+                if IsIconic(h).as_bool() {return Ok(());}
+                return self.send(match resources::memory(&self.env) {
+                    Ok(m) if m.host>0 && m.count>1 => json!({"memory":m.total,"host":m.host,"processes":m.count,"expected":m.expected}),
+                    _ => json!({"memory":null}),
+                });
             }
             "wallpaper" if !self.b.private => {
                 let value = data["text"].as_str().unwrap_or("");
@@ -738,6 +744,7 @@ impl App {
             Effect::Private => {
                 self.new_window(&self.persona, true, None)?;
             }
+            Effect::Invalid if cmd == "saveSpace" => return self.send(json!({"error":"Choose a new name and save up to 40 pages in a space. Limit 16 spaces."})),
             Effect::Invalid if cmd == "ruleAdd" => return self.send(
                 json!({"error":"Enter a domain such as ads.example.org. Limit 64 extra rules."}),
             ),

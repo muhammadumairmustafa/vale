@@ -1,4 +1,4 @@
-# Vale 0.3.0 notices
+# Vale 0.4.0 notices
 
 Vale is an independent browser project. Google, Microsoft, and the other companies represented by shortcut icons have no affiliation with this release. Product names and marks belong to their owners.
 

@@ -75,6 +75,7 @@ pub struct Profile {
     pub bookmarks: Vec<Link>,
     pub shortcuts: Vec<Link>,
     pub history: Vec<Link>,
+    pub spaces: std::collections::BTreeMap<String, Vec<Link>>,
     pub wallpaper: String,
     pub engine: String,
     pub bar: bool,
@@ -125,6 +126,7 @@ impl Default for Profile {
                 ("Spotify", "open.spotify.com"),
             ]),
             history: vec![],
+            spaces: Default::default(),
             wallpaper: "dawn".into(),
             engine: "Google".into(),
             bar: true,
@@ -207,7 +209,6 @@ pub struct Browser {
     pub active: u64,
     pub profile: Profile,
     pub private: bool,
-    #[serde(skip)]
     closed: VecDeque<Link>,
     #[serde(skip)]
     serial: u64,
@@ -233,6 +234,7 @@ impl Browser {
         let mut tabs = vec![];
         if private {
             profile.history.clear();
+            profile.spaces.clear();
             profile.session.clear();
             profile.visits.clear();
             profile.restore = false;
@@ -451,8 +453,65 @@ impl Browser {
                     }
                 }
             }
+            "saveSpace" if !self.private => {
+                let name = text.trim();
+                let mut seen = std::collections::HashSet::new();
+                let links: Vec<_> = self
+                    .tabs
+                    .iter()
+                    .map(|t| &t.link)
+                    .filter(|l| !l.url.is_empty() && seen.insert(&l.url))
+                    .take(41)
+                    .cloned()
+                    .collect();
+                if name.is_empty()
+                    || name.chars().any(char::is_control)
+                    || name.chars().count() > 48
+                    || p.spaces.len() >= 16
+                    || p.spaces.contains_key(name)
+                    || !(1..=40).contains(&links.len())
+                {
+                    return Effect::Invalid;
+                }
+                p.spaces.insert(name.into(), links);
+            }
+            "deleteSpace" if !self.private => {
+                p.spaces.remove(text);
+            }
+            "openSpace" if !self.private => {
+                if let Some(links) = p.spaces.get(text) {
+                    // Reuse live pages without changing their groups or pinning.
+                    // Only the first link needs an active controller.
+                    let mut first = None;
+                    for link in links.iter().take(40) {
+                        let Some(url) = web_url(&link.url) else {
+                            continue;
+                        };
+                        let tab_id = if let Some(t) = self.tabs.iter().find(|t| t.link.url == url) {
+                            t.id
+                        } else {
+                            self.serial += 1;
+                            let mut t = Tab::new(
+                                self.serial,
+                                Link {
+                                    url,
+                                    title: link.title.clone(),
+                                },
+                            );
+                            t.asleep = true;
+                            self.tabs.push(t);
+                            self.serial
+                        };
+                        first.get_or_insert(tab_id);
+                    }
+                    if let Some(id) = first {
+                        self.active = id;
+                    }
+                }
+            }
             "reopen" => {
-                if let Some(l) = self.closed.pop_front() {
+                let index = v["index"].as_u64().unwrap_or(0) as usize;
+                if let Some(l) = self.closed.remove(index) {
                     self.add(l);
                 }
             }
@@ -520,6 +579,7 @@ impl Browser {
                 *p = Profile {
                     welcomed: true,
                     bookmarks: std::mem::take(&mut p.bookmarks),
+                    spaces: std::mem::take(&mut p.spaces),
                     history: std::mem::take(&mut p.history),
                     visits: std::mem::take(&mut p.visits),
                     folders: std::mem::take(&mut p.folders),

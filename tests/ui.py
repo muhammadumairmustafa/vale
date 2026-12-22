@@ -12,6 +12,8 @@ def action(msg):
         assert msg["text"]==""
         return None
     if msg["cmd"] in ("layout","toolbarReady"): return None
+    if msg["cmd"]=="memory":
+        return {"memory":263000000,"host":16000000,"processes":7,"expected":7}
     if msg["cmd"]=="blockCount":return {"blocked":0}
     if msg["cmd"]=="extensions":return {"extensions":[]}
     if msg["cmd"]=="pickExtension":return {"review":{"access":["storage","<all_urls>"],"version":"1","name":"<b>Test</b>","path":"test"}}
@@ -54,10 +56,31 @@ with sync_playwright() as pw:
         for name in ["#clock","#query","#scenery","#customize",".tile:last-child"]:
             rect=page.locator(name).bounding_box()
             assert 0 <= rect["x"] and rect["x"]+rect["width"] <= w and 0<=rect["y"] and rect["y"]+rect["height"] <=h, (w,h,name,rect)
+        assert page.evaluate("""() => {
+            const rect=id=>document.querySelector(id).getBoundingClientRect();
+            return rect('#dock').left>rect('#scenery').right && rect('#dock').right<rect('#customize').left
+              && rect('#ram').left>rect('nav [data-do=extensions]').left && rect('#ram').right<=rect('nav [data-do=downloads]').left
+        }""")
         if w==720: capture("Small")
         if w==1920: capture("Wide")
         assert page.evaluate("document.body.scrollWidth === innerWidth && document.querySelector('#omni').clientWidth>200")
     capture("Vale")
+    page.wait_for_selector('#ram strong:text("263 MB")')
+    page.click("#ram")
+    assert "247 MB" in page.inner_text("#memory")
+    page.evaluate('()=>updateMemory({memory:null})')
+    assert page.inner_text("#ram")=="—"
+    page.click("[data-do=statsRefresh]")
+    page.wait_for_selector('#ram strong:text("263 MB")')
+    page.keyboard.press("Escape")
+    page.click("#dock [data-do=commands]")
+    assert page.locator("#quick").bounding_box()["width"]>350
+    page.fill("#quick","github")
+    page.wait_for_selector('#matches [data-url]')
+    page.keyboard.press("ArrowDown")
+    assert page.locator("#matches .chosen").get_attribute("id")=="match-1"
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("Escape")
     assert page.inner_text("#clock") and page.inner_text("#today")
     page.click("#scenery")
     page.wait_for_selector('#home[data-scene=dusk]')
@@ -177,6 +200,55 @@ with sync_playwright() as pw:
     page.evaluate("()=>{const copy=structuredClone(state); copy.tabs.find(t=>t.id===copy.active).crashed=true; render(copy)}")
     page.click("#recovery button")
     page.wait_for_selector("#recovery",state="hidden")
+    page.set_viewport_size({"width":1280,"height":800})
+    page.keyboard.press("Control+k")
+    page.fill("#quick","spaces")
+    page.press("#quick","Enter")
+    page.click("[data-do=saveSpace]")
+    page.fill("#saveSpace input","<b>Project</b>")
+    page.press("#saveSpace input","Enter")
+    page.wait_for_selector("[data-inspect]")
+    assert not page.query_selector(".spaceCard b")
+    page.click("[data-inspect]")
+    assert page.locator("#panel [data-url]").count()==2
+    page.keyboard.press("Escape")
+    page.click('#strip [data-do=new]')
+    page.wait_for_selector("#home")
+    page.click("#dock [data-do=spaces]")
+    page.click("[data-space]")
+    page.wait_for_selector(".tab.pinned.active")
+    assert page.locator(".tab").count()==3
+    page.click(".tab.active",button="middle")
+    page.wait_for_function("state.tabs.length===2")
+    page.click(".tab:last-child")
+    page.wait_for_selector("#home")
+    page.click("#dock [data-do=spaces]")
+    page.wait_for_selector("[data-recent]")
+    page.click("[data-recent]")
+    page.wait_for_selector(".tab:nth-child(3)")
+    page.click("#strip [data-do=new]")
+    page.wait_for_selector("#home")
+    page.click("#dock [data-do=spaces]")
+    page.click("[data-inspect]")
+    page.click("[data-erase]")
+    page.click("[data-confirmspace]")
+    page.wait_for_selector(".emptySpace")
+    page.click("[data-do=saveSpace]")
+    page.fill("#saveSpace input","Reading list")
+    page.press("#saveSpace input","Enter")
+    page.wait_for_selector("[data-inspect]")
+    capture("Spaces")
+    page.keyboard.press("Escape")
+    page.keyboard.press("Control+k")
+    capture("Quick-find")
+    page.fill("#quick","ram")
+    page.press("#quick","Enter")
+    page.wait_for_selector("#activity")
+    page.wait_for_selector("#memory svg")
+    assert page.locator("#activity button").count()==4
+    capture("Performance")
+    page.click("#activity button:first-child")
+    page.wait_for_selector(".tab.active:first-child")
     assert not errors,errors
     assert page.evaluate("window.readyCount") == 1
     print("UI checks passed")

@@ -292,3 +292,65 @@ fn dashboard_preferences_migrate_and_persist() {
     assert_eq!(saved.wallpaper, "dusk");
     assert!(saved.dense && !saved.clock);
 }
+
+#[test]
+fn spaces_restore_unique_pages_lazily_and_keep_private_windows_separate() {
+    let mut b = browser();
+    let save = json!({"cmd":"saveSpace","text":" Research "});
+    assert_eq!(b.act(&save), Effect::Invalid);
+    for url in ["one.example", "two.example", "one.example"] {
+        b.act(&json!({"cmd":"open","text":url}));
+    }
+    assert_eq!(b.act(&save), Effect::None);
+    assert_eq!(b.act(&save), Effect::Invalid);
+    b.act(&json!({"cmd":"reset"}));
+    assert_eq!(b.profile.spaces["Research"].len(), 2);
+    let mut p: Profile =
+        serde_json::from_str(&serde_json::to_string(&b.snapshot()).unwrap()).unwrap();
+    p.restore = false;
+    p.spaces
+        .get_mut("Research")
+        .unwrap()
+        .push(vale_browser::Link {
+            url: "javascript:no()".into(),
+            title: "invalid".into(),
+        });
+    let mut private = Browser::new(p.clone(), true);
+    private.act(&json!({"cmd":"go","text":"private.example"}));
+    private.act(&save);
+    assert!(private.profile.spaces.is_empty());
+    let mut b = Browser::new(p, false);
+    let open = json!({"cmd":"openSpace","text":"Research"});
+    b.act(&open);
+    b.act(&open);
+    assert_eq!(b.tabs.len(), 3);
+    assert_eq!(b.current().link.url, "https://one.example/");
+    assert!(!b.current().asleep && b.tabs[2].asleep);
+    b.act(&json!({"cmd":"switch","id":b.tabs[2].id}));
+    assert!(!b.current().asleep);
+    b.act(&json!({"cmd":"deleteSpace","text":"Research"}));
+    assert!(b.profile.spaces.is_empty());
+    assert_eq!(b.tabs.len(), 3);
+}
+
+#[test]
+fn recently_closed_is_selectable_ephemeral_and_clearable() {
+    let mut b = browser();
+    for url in ["one.example", "two.example"] {
+        b.act(&json!({"cmd":"open","text":url}));
+        b.act(&json!({"cmd":"close"}));
+    }
+    b.act(&json!({"cmd":"reopen","index":1}));
+    assert_eq!(b.current().link.url, "https://one.example/");
+    assert_eq!(
+        serde_json::to_value(&b).unwrap()["closed"][0]["url"],
+        "https://two.example/"
+    );
+    assert!(serde_json::to_value(b.snapshot())
+        .unwrap()
+        .get("closed")
+        .is_none());
+    b.act(&json!({"cmd":"clear"}));
+    b.act(&json!({"cmd":"reopen"}));
+    assert_eq!(b.tabs.len(), 2);
+}

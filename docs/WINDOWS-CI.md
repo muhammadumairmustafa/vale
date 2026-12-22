@@ -31,7 +31,7 @@ python scripts/benchmark.py dist/Vale/Vale.exe --out reports
 
 `tests/test_benchmark.py` uses synthetic process records only to verify aggregation, missing-worker handling and grouping. Its fixture values must never be used as browser performance results.
 
-## Comparing 0.3 with 0.2.3
+## Comparing 0.4 with 0.2.3
 
 The workflow builds commit ad111a90896ff0720f1d8dfbfac14a048971414e from the same repository with the same Rust toolchain. Each of the 16 measurements alternates which executable runs first. Both versions use their own profile roots and the same server, without sharing caches on disk between profiles. See `baseline.csv`, `launches.csv` and `machine.json` for the samples and hashes. A second checkout is unnecessary for a single-version local measurement.
 

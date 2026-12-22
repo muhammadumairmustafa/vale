@@ -1,6 +1,8 @@
 "use strict";
 const art = {/*ART*/};
 const paths = {
+  layers: "M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
+  pulse: "M2 12h5l3-8 4 16 3-8h5",
   mountain: "M2 19 10 5l5 9 3-5 5 10H2Zm5-9 3 2 3-2",
   shield: "M12 2l8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5zM8.5 11.5l2.5 2.5 4.5-5",
   extensions:
@@ -195,7 +197,19 @@ function resize() {
   }
 }
 new ResizeObserver(resize).observe(panel);
-window.addEventListener("resize", resize);
+window.addEventListener("resize", () => {
+  if (popup === "commands") centerQuickFind();
+  else if (popup) {
+    panel.style.left =
+      Math.max(
+        6,
+        Math.min(panel.offsetLeft, innerWidth - panel.offsetWidth - 6),
+      ) + "px";
+    panel.style.top =
+      Math.min(panel.offsetTop, innerHeight - panel.offsetHeight - 8) + "px";
+  }
+  resize();
+});
 function dismiss() {
   popup = "";
   panel.hidden = true;
@@ -329,6 +343,11 @@ function render(data) {
       $(".tab.active").scrollIntoView({ block: "nearest", inline: "nearest" });
   }
   appearance();
+  if (
+    ["spaces", "saveSpace", "deleteSpace"].includes(popup) &&
+    !same(old?.spaces, profile.spaces)
+  )
+    spaces();
   activity();
   $(".avatar").innerHTML = data.private
     ? icon("private")
@@ -664,7 +683,7 @@ function settings() {
         "Help and system",
         row("keys", "Keyboard shortcuts", "", "tabs") +
           row("resetPanel", "Reset settings…", "", "reload") +
-          "<p>Vale 0.3.0 · Microsoft Edge WebView2<br>English · System text and motion preferences</p>",
+          "<p>Vale 0.4.0 · Microsoft Edge WebView2<br>English · System text and motion preferences</p>",
       ),
     $("[data-do=menu]"),
     true,
@@ -677,41 +696,294 @@ function settings() {
           .includes(e.target.value.toLowerCase())),
     );
 }
+// Keep a short in-memory history. A minimized window skips the native query.
+let lastMemory, sampleTimer;
+const samples = [];
+function sample() {
+  clearTimeout(sampleTimer);
+  if (document.hidden || !state) return;
+  send("memory");
+  sampleTimer = setTimeout(sample, 8000);
+}
+document.addEventListener("visibilitychange", sample);
+function amount(n) {
+  return n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : Math.round(n / 1e6) + " MB";
+}
+function updateMemory(data) {
+  lastMemory = data;
+  const available = data.memory > 0;
+  if (!available) samples.length = 0;
+  const label = available ? amount(data.memory) : "—";
+  $("#ram strong").textContent = label;
+  $("#ram").title = available
+    ? "RAM · " +
+      label +
+      " across " +
+      data.processes +
+      " processes" +
+      (data.processes < data.expected ? " (partial estimate)" : "")
+    : "RAM estimate unavailable";
+  $("#ram").setAttribute("aria-label", $("#ram").title + ". Open performance");
+  if (available) {
+    samples.push({ bytes: data.memory, time: performance.now() });
+    if (samples.length > 45) samples.shift();
+  }
+  paintMemory();
+}
+function paintMemory() {
+  const region = $("#memory");
+  if (!region) return;
+  if (!lastMemory?.memory) {
+    region.textContent = lastMemory
+      ? "Memory estimate unavailable"
+      : "Reading process totals…";
+    return;
+  }
+  const { memory, host, processes, expected } = lastMemory;
+  const peak = Math.max(...samples.map((s) => s.bytes));
+  const duration = samples.at(-1).time - samples[0].time;
+  const points = samples.map(({ bytes, time }) => [
+    6 + 328 * (duration ? (time - samples[0].time) / duration : 1),
+    62 - (53 * bytes) / peak,
+  ]);
+  const line = points.map((p) => p.join(",")).join(" ");
+  region.innerHTML = `<div class="meta"><span>RAM in use</span><span>${processes < expected ? "Partial · " : ""}${processes} processes</span></div>
+ <strong>${amount(memory)}</strong>
+ <svg class="trend" viewBox="0 0 340 68" aria-hidden="true"><defs><linearGradient id="fillRam" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".24"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+ <path d="M6 10H334 M6 36H334 M6 62H334" opacity=".2" stroke-dasharray="2 5"/>
+ ${duration ? `<polygon points="6,64 ${line} 334,64" stroke="none" fill="url(#fillRam)"/><polyline points="${line}"/>` : ""}
+ <circle cx="334" cy="${points.at(-1)[1]}" r="3" fill="currentColor"/></svg>
+ <div class="meta"><span>${duration >= 1000 ? "Last " + Math.round(duration / 1000) + " s" : "Collecting samples"}</span><span>Peak ${amount(peak)}</span></div>
+ <div class="split"><span>Vale <b>${amount(host)}</b></span><span>WebView2 <b>${amount(memory - host)}</b></span></div>`;
+}
 function stats() {
   show(
     "stats",
-    '<h2>Memory usage</h2><div id="memory"><p>Reading process totals…</p></div><div id="activity"></div>' +
-      row("sleep", "Sleep eligible tabs") +
-      row("statsRefresh", "Refresh", "", "reload") +
-      "<p>Sum of Vale and WebView2 working sets. Shared pages can be counted more than once. Pinned tabs and pages with audio, downloads or permission requests stay awake.</p>",
-    $("[data-do=menu]"),
+    `<div class="panelHead"><h2>Performance</h2><button data-do="statsRefresh" title="Refresh memory">${icon("reload")}</button></div>
+ <div id="memory"></div><div class="panelHead"><h3 id="tabCount"></h3><button data-do="sleep">${icon("sleep")} Sleep eligible tabs</button></div><div id="activity"></div>
+ <p>Estimated working sets for Vale and its WebView2 environment. Shared pages may count twice. Pinned, busy and playing tabs stay awake.</p>`,
+    $("#ram"),
     true,
   );
   activity();
-  send("memory");
+  paintMemory();
+  sample();
+}
+function resultRow(action, symbol, title, hint, detail = "") {
+  return `<button class="row result" ${action} title="${esc(detail || title)}">${symbol}<span class="label">${esc(title)}${detail ? `<small>${esc(detail)}</small>` : ""}</span><span>${esc(hint)}</span></button>`;
 }
 function activity() {
   if (!$("#activity")) return;
+  $("#tabCount").textContent =
+    state.tabs.length === 1 ? "1 tab" : state.tabs.length + " tabs";
   $("#activity").innerHTML = state.tabs
-    .map(
-      (t) =>
-        '<div class="row status">' +
-        fav(t.url) +
-        '<span class="label">' +
-        esc(t.title) +
-        "</span><span>" +
-        (t === tab
+    .map((t) =>
+      resultRow(
+        `data-switch="${t.id}"`,
+        fav(t.url),
+        t.title,
+        t === tab
           ? "Active"
-          : t.asleep
-            ? "Unloaded"
-            : t.suspended
-              ? "Sleeping"
-              : t.audio
-                ? "Playing"
-                : "Background") +
-        "</span></div>",
+          : t.crashed
+            ? "Crashed"
+            : t.asleep
+              ? "Unloaded"
+              : t.suspended
+                ? "Sleeping"
+                : t.audio
+                  ? "Playing"
+                  : "Background",
+      ),
     )
     .join("");
+}
+const menuAnchor = () => $("nav [data-do=menu]");
+function spaces() {
+  const pages = new Set(state.tabs.map((t) => t.url).filter(Boolean)).size;
+  const entries = Object.entries(profile.spaces);
+  const why = state.private
+    ? "Saving spaces is off in private windows."
+    : entries.length >= 16
+      ? "Remove a space to save another."
+      : !pages
+        ? "Open a website to save a space."
+        : pages > 40
+          ? "Close some tabs to save up to 40 pages."
+          : "";
+  const saved = entries
+    .map(
+      ([name, links]) => `<div class="spaceCard">
+ <button data-space="${esc(name)}" title="Open space"><span class="stack">${links
+   .slice(0, 3)
+   .map((l) => fav(l.url))
+   .join(
+     "",
+   )}</span><span class="label">${esc(name)}<small>${links.length} ${links.length === 1 ? "page" : "pages"}</small></span>${icon("forward")}</button>
+ <button data-inspect="${esc(name)}" title="View saved pages">${icon("more")}</button></div>`,
+    )
+    .join("");
+  show(
+    "spaces",
+    `<div class="panelHead"><h2>Spaces</h2>${why ? "" : `<button data-do="saveSpace" class="primary">${icon("plus")} Save ${pages === 1 ? "page" : pages + " pages"}</button>`}</div>
+ ${saved || `<div class="emptySpace">${icon("layers")}<b>Pick up where you left off</b><p>Keep a set of pages together. Open a space to bring them back, loading background tabs only as you visit them.</p></div>`}
+ ${why ? `<p>${why}</p>` : ""}
+ <div class="panelHead"><h3>Recently closed</h3><kbd>Ctrl Shift T</kbd></div>
+ ${state.closed.map((l, i) => resultRow(`data-recent="${i}"`, fav(l.url), l.title, "Reopen")).join("") || "<p>Tabs you close in this window appear here.</p>"}`,
+    menuAnchor(),
+    true,
+  );
+}
+function saveSpace() {
+  show(
+    "saveSpace",
+    `<h2>Save open pages</h2><form id="saveSpace"><input aria-label="Space name" maxlength="48" placeholder="Name your space" required autocomplete="off"><p>One copy of each web address is saved in this profile.</p><div class="tools"><button type="button" data-do="spaces">Cancel</button><button class="primary">Save space</button></div></form>`,
+    menuAnchor(),
+    true,
+  );
+  const input = $("#saveSpace input");
+  input.focus();
+  input.oninput = () =>
+    input.setCustomValidity(
+      !input.value.trim()
+        ? "Choose a name"
+        : Object.hasOwn(profile.spaces, input.value.trim())
+          ? "That name is already in use"
+          : "",
+    );
+  $("#saveSpace").onsubmit = (e) => {
+    e.preventDefault();
+    send("saveSpace", input.value.trim());
+  };
+}
+function inspectSpace(name) {
+  const links = profile.spaces[name];
+  if (!links) return spaces();
+  show(
+    "inspect",
+    `<h2>${esc(name)}</h2>
+ ${links.map((l) => resultRow(`data-url="${esc(l.url)}"`, fav(l.url), l.title, "", l.url)).join("")}
+ <div class="tools"><button data-do="spaces">Back</button><button data-erase="${esc(name)}">Delete…</button><button class="primary" data-space="${esc(name)}">Open space</button></div>`,
+    menuAnchor(),
+    true,
+  );
+}
+function centerQuickFind() {
+  panel.style.left = Math.round((innerWidth - panel.offsetWidth) / 2) + "px";
+  panel.style.top = Math.min(140, innerHeight * 0.18) + "px";
+}
+function commands() {
+  show(
+    "commands",
+    `<div class="prompt">${icon("search")}<input id="quick" aria-label="Quick find" aria-controls="matches" placeholder="Find a tab, space, page or action" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div><div id="matches"></div><div class="keys"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open</div>`,
+    null,
+    true,
+  );
+  centerQuickFind();
+  const input = $("#quick"),
+    list = $("#matches");
+  let index = 0;
+  const actions = [
+    ["spaces", "Spaces & recently closed", "layers"],
+    ["stats", "Performance & RAM", "pulse"],
+    ["new", "New tab", "plus", "Ctrl+T"],
+    ["private", "New private window", "private", "Ctrl+Shift+N"],
+    ["customize", "Settings", "tune"],
+    ["history", "History", "history", "Ctrl+H"],
+    ["bookmarks", "Bookmarks", "star"],
+    ["downloads", "Downloads", "download"],
+    ["sleep", "Sleep eligible tabs", "sleep"],
+    ["keys", "Keyboard shortcuts", "tune"],
+    ["reopen", "Reopen closed tab", "reload", "Ctrl+Shift+T"],
+  ];
+  function select(i) {
+    const choices = [...list.children];
+    if (!choices.length) return;
+    index = (i + choices.length) % choices.length;
+    choices.forEach((el, j) => el.classList.toggle("chosen", j === index));
+    choices[index].scrollIntoView({ block: "nearest" });
+    input.setAttribute("aria-activedescendant", choices[index].id);
+  }
+  function find() {
+    const term = input.value.trim().toLowerCase(),
+      matches = [],
+      seen = new Set();
+    const match = (s) => s.toLowerCase().includes(term);
+    for (const t of state.tabs)
+      if (t !== tab && (t.url || term) && match(t.title + " " + t.url)) {
+        matches.push(
+          resultRow(
+            `data-switch="${t.id}"`,
+            fav(t.url),
+            t.title,
+            "Switch tab",
+            t.title === t.url ? "" : t.url,
+          ),
+        );
+        seen.add(t.url);
+      }
+    for (const [name, links] of Object.entries(profile.spaces))
+      if (match(name))
+        matches.push(
+          resultRow(
+            `data-space="${esc(name)}"`,
+            icon("layers"),
+            name,
+            "Space · " + links.length,
+          ),
+        );
+    for (const [cmd, label, symbol, key] of actions)
+      if (match(label))
+        matches.push(
+          resultRow(`data-do="${cmd}"`, icon(symbol), label, key || "Action"),
+        );
+    if (term)
+      for (const [category, links] of [
+        ["Bookmark", profile.bookmarks],
+        ["History", profile.history],
+      ])
+        for (const l of links) {
+          if (matches.length >= 60) break;
+          if (seen.has(l.url) || !match(l.title + " " + l.url)) continue;
+          seen.add(l.url);
+          matches.push(
+            resultRow(
+              `data-url="${esc(l.url)}"`,
+              fav(l.url),
+              l.title,
+              category,
+              l.url,
+            ),
+          );
+        }
+    if (term)
+      matches.push(
+        resultRow(
+          'data-web="1"',
+          icon("globe"),
+          input.value.trim(),
+          "Go or search",
+        ),
+      );
+    list.innerHTML = matches.join("");
+    [...list.children].forEach((el, i) => (el.id = "match-" + i));
+    select(0);
+    resize();
+  }
+  input.oninput = find;
+  input.onkeydown = (e) => {
+    if (e.isComposing) {
+      e.stopPropagation();
+      return;
+    }
+    if (["ArrowUp", "ArrowDown", "Enter"].includes(e.key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Enter") list.children[index]?.click();
+      else select(index + (e.key === "ArrowDown" ? 1 : -1));
+    }
+  };
+  find();
+  input.focus();
 }
 function editShortcut(previous) {
   const s = profile.shortcuts.find((l) => l.url === previous);
@@ -1053,6 +1325,15 @@ function act(cmd, el, id) {
   }
   if (!["zoom", "plus", "minus"].includes(cmd)) dismiss();
   switch (cmd) {
+    case "spaces":
+      spaces();
+      break;
+    case "saveSpace":
+      saveSpace();
+      break;
+    case "commands":
+      commands();
+      break;
     case "extensions":
       extensionsPanel();
       if (!state.private) send("extensions");
@@ -1074,6 +1355,8 @@ function act(cmd, el, id) {
           row("window", "New window", "Ctrl+N", "max") +
           row("private", "New private window", "Ctrl+Shift+N") +
           "<hr>" +
+          row("commands", "Quick find", "Ctrl+K", "search") +
+          row("spaces", "Spaces & recently closed", "", "layers") +
           row("history", "History", "Ctrl+H") +
           row("downloads", "Downloads", "Ctrl+J", "download") +
           row("bookmarks", "Bookmarks", "Ctrl+Shift+O", "star") +
@@ -1232,8 +1515,6 @@ function act(cmd, el, id) {
       if (tab.url) send(cmd);
       break;
     case "stats":
-      stats();
-      break;
     case "statsRefresh":
       stats();
       break;
@@ -1287,6 +1568,7 @@ function act(cmd, el, id) {
             ["Private window", "Ctrl+Shift+N"],
             ["Search tabs", "Ctrl+Shift+A"],
             ["Address bar", "Ctrl+L"],
+            ["Quick find", "Ctrl+K"],
             ["Find in page", "Ctrl+F"],
             ["Downloads", "Ctrl+J"],
             ["History", "Ctrl+H"],
@@ -1352,6 +1634,37 @@ document.addEventListener("click", (e) => {
     return;
   }
   const a = b.dataset;
+  if (a.web) {
+    navigate($("#quick").value);
+    return;
+  }
+  if (a.space) {
+    dismiss();
+    send("openSpace", a.space);
+    return;
+  }
+  if (a.recent) {
+    dismiss();
+    send("reopen", "", { index: Number(a.recent) });
+    return;
+  }
+  if (a.inspect) {
+    inspectSpace(a.inspect);
+    return;
+  }
+  if (a.erase) {
+    show(
+      "deleteSpace",
+      `<h2>Delete space?</h2><p>Remove “${esc(a.erase)}” from this profile? Open tabs will stay open.</p><div class="tools"><button data-inspect="${esc(a.erase)}">Cancel</button><button class="primary" data-confirmspace="${esc(a.erase)}">Delete space</button></div>`,
+      menuAnchor(),
+      true,
+    );
+    return;
+  }
+  if (a.confirmspace) {
+    send("deleteSpace", a.confirmspace);
+    return;
+  }
   if (a.fold) {
     if (folded.has(a.fold)) folded.delete(a.fold);
     else folded.add(a.fold);
@@ -1620,6 +1933,11 @@ addr.oninput = () => {
   );
 };
 document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    commands();
+    return;
+  }
   if (e.shiftKey && e.key === "Delete" && popup === "suggest") {
     const url = e.target.dataset.url;
     if (url) {
@@ -1699,13 +2017,7 @@ bridge.addEventListener("message", ({ data }) => {
     if (profile?.wallpaper === "custom")
       $("#home").style.backgroundImage = "url(" + data.photo + ")";
   } else if (data.memory !== undefined) {
-    if ($("#memory"))
-      $("#memory").innerHTML =
-        "<p><b>" +
-        Math.round(data.memory / 1048576) +
-        " MB</b> across " +
-        data.processes +
-        " processes</p>";
+    updateMemory(data);
   } else if (data.dismiss) {
     dismiss();
     addr.blur();
@@ -1716,7 +2028,10 @@ bridge.addEventListener("message", ({ data }) => {
     render(data);
     if (firstRender) {
       requestAnimationFrame(() =>
-        requestAnimationFrame(() => send("toolbarReady")),
+        requestAnimationFrame(() => {
+          send("toolbarReady");
+          sample();
+        }),
       );
     }
   }

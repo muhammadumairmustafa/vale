@@ -79,6 +79,14 @@
           title="Extensions"
         ></button>
         <button
+          id="ram"
+          data-do="stats"
+          title="Memory usage"
+          aria-label="Memory usage"
+        >
+          <span data-icon="pulse"></span><strong>—</strong>
+        </button>
+        <button
           data-do="downloads"
           data-icon="download"
           title="Downloads (Ctrl+J)"
@@ -121,6 +129,14 @@
         </div>
         <div id="shortcuts"></div>
       </section>
+      <div id="dock">
+        <button data-do="spaces" title="Saved spaces and recently closed tabs">
+          <span data-icon="layers"></span>Spaces
+        </button>
+        <button data-do="commands" aria-keyshortcuts="Control+k">
+          <span data-icon="search"></span>Quick find <kbd>Ctrl K</kbd>
+        </button>
+      </div>
       <button id="scenery" data-do="scene" title="Switch landscape">
         <span data-icon="mountain"></span><span id="scene"></span
         ><span data-icon="forward"></span>

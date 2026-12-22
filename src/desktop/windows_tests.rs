@@ -405,6 +405,14 @@ fn native_typed_navigation() -> Result<()> {
                 start.elapsed().as_micros()
             );
             assert_eq!(requests.load(Ordering::SeqCst), n + 1);
+            if n == 10 {
+                let m = resources::memory(&app.env)?;
+                assert!(m.host > 0 && m.total > m.host && m.count > 1 && m.count <= m.expected);
+                println!(
+                    "Performance sample host={} total={} processes={}/{}",
+                    m.host, m.total, m.count, m.expected
+                );
+            }
             app.pages.clear();
         }
         server.join().unwrap();
