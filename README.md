@@ -1,101 +1,202 @@
-# Vale Browser 0.4.0
+<div align="center">
 
-A Windows x64 desktop browser with a Rust application core, a Chrome-style tab strip, and Microsoft Edge WebView2 for web pages. This is a development preview. The Windows workflow builds the x64 executable and installer with MSVC. Review the validation notes before using this preview for sensitive work.
+<img src="./assets/vale.svg" width="88" height="88" alt="Vale logo">
 
-## New in 0.4
+# Vale
 
-- Click the RAM badge beside Extensions for a short usage graph, separate Vale and WebView2 totals, tab states and a sleep control. The badge uses decimal MB and GB. Windows working sets include shared pages and may count them multiple times. Other windows sharing WebView2 processes can affect the estimate. Unreadable processes are excluded and flagged. Vale retains up to 45 samples in this window only. It samples every eight seconds while visible and skips process queries when minimized.
-- Open **Quick find** from the new tab page, the menu or Ctrl+K. Search open tabs, saved spaces, browser actions, bookmarks and history locally. Use ↑ and ↓ to choose a result, Enter to open it or Esc to cancel. Select the last result to navigate or search the web.
-- **Spaces** saves a named snapshot of the unique web pages in this window, up to 16 spaces with 40 pages each. Choose a space to reuse matching open tabs and load missing background pages on demand. Open its three-dot menu to view individual links or remove the snapshot. Spaces stay in the local profile and are unavailable in private windows.
-- Choose a specific tab from Recently closed in Spaces or reopen the last one with Ctrl+Shift+T. This list holds up to 20 entries in memory for this window. Clearing history empties the list.
+### Browse lighter.
 
-## Introduced in 0.3
+A lightweight browser for Windows, built in Rust and powered by Microsoft Edge WebView2.<br>
+Save a workspace, find a tab in seconds, and see where your memory goes.
 
-- Floating tabs, a compact toolbar option, redesigned settings, and coordinated setup and welcome artwork.
-- Choose Alpine Lake, Rose Valley, Blue Hour, a plain background or your own picture. Click the landscape name to switch. The clock and date can be hidden in Customize Vale.
-- When you open a link from Windows, the active page can start alongside the toolbar. Vale installs the site filtering policy before navigating.
-- Typing on a new tab in an ordinary window prepares one empty WebView2 controller. No address or search text goes into this preparation request. The controller is reused on submission or released after 12 seconds. Private windows skip this optimization.
-- The benchmark workflow builds 0.2.3 on the same runner and alternates the two versions. See docs/WINDOWS-CI.md for what is measured.
+[![Windows tests](https://github.com/muhammadumairmustafa/vale/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/muhammadumairmustafa/vale/actions/workflows/windows.yml)
+![Version](https://img.shields.io/badge/preview-0.4.0-2459DA?style=flat-square)
+![Platform](https://img.shields.io/badge/Windows_10_%26_11-x64-1674C5?style=flat-square)
+![Rust](https://img.shields.io/badge/Rust-1.89%2B-B74B26?style=flat-square)
 
-## Run
+**[Download for Windows](https://muhammadumairmustafa.github.io/vale/downloads/Vale-Setup-x64.exe)** &nbsp; · &nbsp; [Portable ZIP](https://muhammadumairmustafa.github.io/vale/downloads/Vale-Portable-x64.zip) &nbsp; · &nbsp; [Visit the website](https://muhammadumairmustafa.github.io/vale/) &nbsp; · &nbsp; [Build from source](#build-from-source)
 
-Use 64-bit Windows 10 or 11 and the current [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The runtime is usually preinstalled on Windows 11.
+<a href="https://muhammadumairmustafa.github.io/vale/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://muhammadumairmustafa.github.io/vale/assets/Night.png">
+    <img src="https://muhammadumairmustafa.github.io/vale/assets/Vale.png" alt="Vale's new tab page with a mountain lake, a centered search box, shortcuts, and the memory badge beside Extensions" width="100%">
+  </picture>
+</a>
 
-- **Portable** — Extract the entire ZIP and launch Vale.exe. Keep WebView2Loader.dll beside Vale.exe in the GNU package. “Portable” refers to the app binaries. Profiles stay under the Windows user account.
-- **Setup** — Close open Vale windows, then run Vale-Setup-x64.exe to install for the current user. The custom setup screen offers a desktop shortcut and launch after installation. Setup opens independently of WebView2. The browser needs the Evergreen Runtime. On first launch without a URL, choose your search provider, appearance, ad blocking, memory saver and session preferences, or skip the walkthrough. It places Vale in the Start menu and registers it as an HTTP/HTTPS handler. Windows Settings controls the default browser. Uninstall through Installed apps. Uninstalling preserves personal browsing data.
-- **Command line** — Vale.exe accepts an HTTP(S) URL, `--private`, `--new-window` and `--profile=Work` or `--profile=Personal`.
+[Alpine Lake](https://muhammadumairmustafa.github.io/vale/assets/Vale.png) &nbsp; · &nbsp; [Rose Valley](https://muhammadumairmustafa.github.io/vale/assets/Rose.png) &nbsp; · &nbsp; [Blue Hour](https://muhammadumairmustafa.github.io/vale/assets/Night.png)
 
-The binaries are unsigned. Windows may display a publisher warning. The source package contains the build recipe and tests.
+</div>
 
-### If setup closes immediately
+## Get Vale
 
-Use the 0.4.0 x64 installer. Version 0.2.1 launched a temporary browser before it could show the install screen. Setup now uses Windows controls. Version 0.2.3 fixed a WebView2 navigation check that could keep the browser from showing the welcome screen or toolbar. Close existing Vale windows before updating. If the browser itself fails after installation, install or repair the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and reopen Vale from Start. These development builds are unsigned. If Windows blocks execution, review the warning and verify the source and checksum. The portable ZIP is a separate option. Extract the entire folder before launching Vale.exe.
+Choose a package for **Windows 10 or 11 on x64**. Both use the shared [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which is usually already installed on Windows 11.
 
-## Using Vale
+| Package | Size | Getting started |
+| :--- | ---: | :--- |
+| **[Windows installer](https://muhammadumairmustafa.github.io/vale/downloads/Vale-Setup-x64.exe)** | 2.6 MB | Close Vale, run setup, then launch it from the Start menu. |
+| **[Portable ZIP](https://muhammadumairmustafa.github.io/vale/downloads/Vale-Portable-x64.zip)** | 503 KiB | Extract the entire folder and open `Vale.exe`. Profiles stay on the PC. |
 
-Type a URL or search in either field on a new tab. The address bar uses local bookmark and history suggestions. Naked domains use HTTPS, and localhost and loopback addresses use HTTP by default. Click the star to toggle a bookmark. Right-click a bookmark to assign a folder. The All bookmarks menu imports standard bookmarks HTML and exports a flat list to **Vale bookmarks.html** in the profile directory. Export replaces the previous export.
+> [!IMPORTANT]
+> Vale 0.4.0 is an **unsigned development preview**. Windows SmartScreen may show a publisher warning. Review the [Windows build](https://github.com/muhammadumairmustafa/vale/actions/runs/51101623886) and [published checksums](https://muhammadumairmustafa.github.io/vale/downloads/SHA256SUMS.txt) before running it. Back up your profile before upgrading.
 
-Right-click a tab to duplicate, pin, mute, group by color, or close it. Drag tabs to reorder. Click a colored group counter to hide the inactive members or show them again. Middle-click closes a tab or opens a shortcut in a new tab. Shift-click a shortcut to open a new window. Select the profile button for Default, Work, Personal, and private windows.
+<details>
+<summary><strong>Verify a download or troubleshoot startup</strong></summary>
 
-Choose **Customize Vale** for theme, wallpaper, search provider, startup and memory preferences. Enable **Continue where you left off** to save tab URLs. Only the selected restored site loads at startup. After a tab renderer exits, choose Reload page to reopen its last URL with a fresh controller. Entering credentials or submitting forms again may be necessary after a restart.
+Open PowerShell in your download folder and run the command for your package.
 
-Open **Menu → Performance** for a working-set snapshot and manual suspension. The onboarding memory saver uses a 15-minute idle timer when selected. Battery mode can independently sleep eligible tabs after five minutes unplugged. Both can be disabled in settings. Set an idle time or a memory threshold in settings. A threshold triggers a sleep attempt on the next minute check. It is a soft limit. No tab is destroyed to meet it. Active, pinned, loading, audible, and download or permission-requesting tabs are skipped. A suspended page may wake on its own. Shared processes make precise per-tab memory attribution unreliable.
+```powershell
+Get-FileHash .\Vale-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\Vale-Portable-x64.zip -Algorithm SHA256
+```
 
-## Extensions and ad blocking
+Compare the result with the [SHA-256 list](https://muhammadumairmustafa.github.io/vale/downloads/SHA256SUMS.txt). If the values differ, discard the download.
 
-- Click the puzzle icon and choose **Load unpacked**. Select a folder containing a Manifest V3 manifest.json file, inspect the name, folder and requested permissions, then confirm. Reload open pages. Use the same menu to disable, enable or remove an extension. The folder must remain in place.
-- For a small example, extract Vale-Reading-Time.zip or use examples/reading-time from the source. Select the folder directly containing manifest.json. Open an English Wikipedia article or an English MDN documentation page to see a dismissible reading-time estimate. The example makes no network requests.
-- Only load code you trust. An extension can access sensitive data on the pages it matches. The review summarizes declarations and cannot establish that code is safe. Changes to files in the folder can change extension behavior. Extensions are disabled in private windows. WebView2 provides a subset of Chromium extension support. There is no Chrome Web Store integration, automatic extension updater or toolbar popup host.
-- Click the shield to view requests blocked since the page controller opened. Toggle protection globally, allow the current host, or add up to 64 extra domains. Reload to apply changes to already loaded content. Vale checks 58 built-in domain rules and their subdomains locally. The list ships with the browser. The filter skips document requests and resources from the same matched domain. Embedded frames, in-page promotions and video ads can remain. This is independent of WebView2 tracking prevention.
-- In **Settings → Privacy and security → Site permissions**, reset saved permission decisions so sites can ask again. **Manage cookies by site** lists domains and counts. Search by domain, select Remove and confirm to clear its cookies. You may need to sign in again.
+If setup finishes but the browser closes immediately, install or repair the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and reopen Vale. If setup itself fails, try the portable ZIP and [report the issue](https://github.com/muhammadumairmustafa/vale/issues).
 
-## Keyboard
+</details>
+
+## A first look
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Spaces**
+
+Save the pages for a project under one name. Reopen the space and Vale reuses matching tabs. Missing background pages wait until you select them.
+
+[![A saved Reading list space in Vale](https://muhammadumairmustafa.github.io/vale/assets/Spaces.png)](https://muhammadumairmustafa.github.io/vale/assets/Spaces.png)
+
+</td>
+<td width="50%" valign="top">
+
+**Quick find**
+
+Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search tabs, spaces, bookmarks, history and browser actions. Type `sleep` to find the command for idle tabs.
+
+[![Quick find results with tabs, spaces and actions](https://muhammadumairmustafa.github.io/vale/assets/Quick-find.png)](https://muhammadumairmustafa.github.io/vale/assets/Quick-find.png)
+
+</td>
+</tr>
+</table>
+
+### See what’s using memory
+
+Click the **RAM badge** beside Extensions to open [Performance](https://muhammadumairmustafa.github.io/vale/assets/Performance.png). The graph tracks total memory over time, with separate readings for Vale and WebView2 below it. Select a tab to switch to it, or choose **Sleep eligible tabs** to suspend idle pages.
+
+Vale samples memory every eight seconds while visible and skips process queries when minimized. Active, pinned, loading and audible tabs stay awake. You can set an idle timer or a soft memory threshold in Settings.
+
+### Make it yours
+
+- **New tab** — Pick a landscape or use your own photo. Edit shortcuts, hide the clock or switch to a compact toolbar.
+- **Tab groups** — Right-click a tab to assign a color. Select the group counter to collapse inactive tabs.
+- **Recently closed** — Recover a specific tab from the last 20 closed in this window, or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> to reopen the latest.
+- **Profiles** — Keep work and personal browsing separate. Choose a profile from the toolbar or launch with `--profile=Work`.
+
+<details>
+<summary><strong>Keyboard shortcuts</strong></summary>
 
 | Shortcut | Action |
-| --- | --- |
-| Ctrl+T / Ctrl+W / Ctrl+Shift+T | New, close, reopen tab |
-| Ctrl+N / Ctrl+Shift+N | Window / private window |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
-| Ctrl+1 through 8 / Ctrl+9 | Indexed tab / last tab |
-| Ctrl+L | Select address |
-| Ctrl+K | Quick find |
-| Alt+Left / Alt+Right | Back / forward |
-| Ctrl+R / F5 / Ctrl+Shift+R | Reload / reload / bypass cache |
-| Ctrl+D / Ctrl+Shift+B / Ctrl+Shift+O | Bookmark / toggle bar / manager |
-| Ctrl+H / Ctrl+J / Ctrl+Shift+A | History / downloads / search tabs |
-| Ctrl+F / Ctrl+S | WebView2 find and save with web content focused |
-| Ctrl+P / F12 | Print / developer tools |
-| Ctrl+Plus / Ctrl+Minus / Ctrl+0 | Zoom in / out / reset |
-| F11 / Escape | Toggle full screen / dismiss |
+| :--- | :--- |
+| `Ctrl + K` / `Ctrl + L` | Open Quick find / focus the address bar |
+| `Ctrl + T` / `Ctrl + W` | Open / close a tab |
+| `Ctrl + Shift + T` | Reopen the last closed tab |
+| `Ctrl + Tab` / `Ctrl + Shift + Tab` | Next / previous tab |
+| `Ctrl + Shift + A` | Search open tabs |
+| `Ctrl + N` / `Ctrl + Shift + N` | New window / private window |
+| `Ctrl + D` / `Ctrl + Shift + O` | Bookmark a page / open bookmarks |
+| `Ctrl + H` / `Ctrl + J` | History / downloads |
+| `Ctrl + R` / `Ctrl + Shift + R` | Reload / reload without cache |
+| `F11` / `F12` | Full screen / developer tools |
 
-## Data and privacy
+</details>
 
-The main profile uses `%LOCALAPPDATA%\Vale`. Additional profiles have their own directories under `Profiles`. Browser preferences, history (up to 500 distinct URLs), visit counts, shortcuts, bookmarks, and optional session addresses are stored in local JSON without application-level encryption. Website data lives in the WebView2 user-data folder. Use **Settings → Privacy and security** to clear Vale history and engine data separately. Clearing history leaves bookmarks and open tabs in place.
+<details>
+<summary><strong>Site controls and extensions</strong></summary>
 
-Private windows request InPrivate controllers and skip writes to Vale's profile file. They can read existing bookmarks and settings. Downloaded files and explicit exports remain. Private browsing does not hide traffic from network operators. Vale adds no analytics. Runtime-managed network activity, such as Microsoft security services, is governed by WebView2.
+Use the shield to inspect blocked requests, allow a site or add a domain to the local filter. Reload the page after changing rules. The filter covers selected domains. Embedded promotions and video ads can still appear.
+
+To try a local Manifest V3 extension, open **Extensions → Load unpacked** and select a folder containing `manifest.json`. Review the permissions, confirm and reload the page. Keep the folder in place. The [reading-time example](./examples/reading-time) works on English Wikipedia articles and English MDN documentation pages.
+
+Only load code you trust. WebView2 supports a subset of Chromium extension features. Vale 0.4 has no Chrome Web Store integration, automatic extension updates or toolbar popups. Private windows disable extensions.
+
+</details>
+
+<details>
+<summary><strong>Profiles, private windows and local data</strong></summary>
+
+Vale stores its default profile in `%LOCALAPPDATA%\Vale`. Additional profiles live under `Profiles`. Preferences, bookmarks, spaces, history and optional session URLs are stored in local JSON without application-level encryption. WebView2 manages website data separately.
+
+Private windows use InPrivate controllers and skip writes to Vale’s profile file. They can read existing settings and bookmarks. Downloads and exports remain on disk, and network operators can still see traffic.
+
+Use **Settings → Privacy and security** to clear history, manage cookies by site or reset saved permissions. Vale adds no analytics. WebView2 manages its own runtime services.
+
+</details>
+
+## Performance
+
+The [Windows test run](https://github.com/muhammadumairmustafa/vale/actions/runs/51101623886) alternated Vale 0.4.0 and 0.2.3 on the same Windows Server 2025 runner. Each column shows the median of five launches per workload with a reused profile.
+
+| Measurement | 0.2.3 | **0.4.0** |
+| :--- | ---: | ---: |
+| Launch to toolbar on a new tab | 950 ms | **536 ms** |
+| Launch to local test page ready | 1,107 ms | **616 ms** |
+| New tab RAM, including WebView2 | 368 MiB | **317 MiB** |
+| Local test page RAM, including WebView2 | 422 MiB | **369 MiB** |
+
+The local page runs on a loopback server. Internet load times depend on the site and network. RAM sums process working sets, so shared pages can count more than once. Screenshots use sample readings.
+
+**[Explore the measurements](https://muhammadumairmustafa.github.io/vale/benchmark.html)** · [Test methodology](./docs/WINDOWS-CI.md) · [Validation notes](./docs/VALIDATION.md)
 
 ## Build from source
 
-Use stable Rust 1.89 or later with the x64 MSVC target, Visual Studio C++ Build Tools, Windows SDK including rc.exe, and a current WebView2 runtime. Run inside an x64 Developer PowerShell.
+Use **Rust 1.89 or later** with the x64 MSVC target, Visual Studio 2022 C++ Build Tools, the Windows SDK including `rc.exe`, and the WebView2 Evergreen Runtime.
+
+Open an **x64 Developer PowerShell** in the repository root.
 
 ```powershell
-cargo fmt --check
-cargo check --locked
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
-cargo test --locked --bin vale-browser native_ -- --ignored --test-threads=1
 cargo build --release --locked
 .\target\release\vale-browser.exe
 ```
 
-For packaging, use Python 3.11+ in an x64 Visual Studio 2022 Developer PowerShell with the Windows SDK and run `./scripts/package.ps1`. For a native smoke test with Python 3.11+, run `python scripts/windows-smoke.py target/release/vale-browser.exe`. The smoke test uses a temporary profile and a loopback HTTP server. It checks closing the welcome screen, normal browsing and private history.
+<details>
+<summary><strong>Run checks, native tests and packaging</strong></summary>
 
-On Linux the state engine and embedded interface can be tested independently with `cargo test --locked`, `cargo build --example bridge`, then `python tests/ui.py`, `python tests/welcome.py` and `python tests/extension.py` with Python Playwright and Chromium installed. An optional output directory argument saves screenshots. Run `cargo run --release --example measure` for model timings. See docs in the source bundle for architecture, evidence and limitations.
+```powershell
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo test --locked --bin vale-browser native_ -- --ignored --test-threads=1
+```
 
-## Windows performance and automated testing
+With Python 3.11 or later installed, smoke-test the release build and create the Windows packages.
 
-The Windows workflow checks the packaged browser, installer, WebView2 extensions, cookie deletion and local request filtering. It records startup to the rendered toolbar and a local page, plus host and engine memory over 16 launches. See docs/WINDOWS-CI.md in the source package for methodology, report files and limitations. Each completed benchmark includes individual timings and medians in the Vale-Windows-report artifact. The results apply to the specific runner and binary tested.
+```powershell
+python scripts/windows-smoke.py target/release/vale-browser.exe
+.\scripts\package.ps1
+```
 
-## Preview limits
+The [Windows workflow](./.github/workflows/windows.yml) also exercises setup, upgrades, removal, onboarding, browser controls and memory accounting.
 
-Media, downloads, live browsing, OS integration, DPI, accessibility and private storage isolation still require testing on real Windows 10 and 11 desktops. Several browser functions use WebView2 dialogs, including downloads, print and website permissions. Chrome account sync, an independent DNS resolver, live cross-window tab dragging and signed updates remain outside this preview. This preview has a smaller settings surface than Chrome. See NOTICE.md for external assets.
+</details>
+
+### Repository guide
+
+| Path | What lives here |
+| :--- | :--- |
+| [src/lib.rs](./src/lib.rs) | Rust state model for tabs, navigation, spaces and profiles |
+| [src/desktop](./src/desktop) | Windows integration, WebView2 controllers and page lifecycle |
+| [ui](./ui) | Browser interface, onboarding, themes and artwork |
+| [installer](./installer) | Native Windows setup and removal |
+| [tests](./tests) · [scripts](./scripts) | Automated checks, packaging and benchmarks |
+| [gh-pages branch](https://github.com/muhammadumairmustafa/vale/tree/gh-pages) | Download website and published Windows packages |
+
+Found a bug? [Open an issue](https://github.com/muhammadumairmustafa/vale/issues) with your Windows version, Vale version, steps to reproduce and what you expected. Remove personal information from screenshots and logs.
+
+---
+
+<div align="center">
+
+**[Website](https://muhammadumairmustafa.github.io/vale/)** &nbsp; · &nbsp; [Architecture](./docs/ARCHITECTURE.md) &nbsp; · &nbsp; [Windows builds](https://github.com/muhammadumairmustafa/vale/actions/workflows/windows.yml) &nbsp; · &nbsp; [Third-party notices](./NOTICE.md)
+
+</div>
