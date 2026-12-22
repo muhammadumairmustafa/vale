@@ -341,19 +341,12 @@ impl App {
                     }
                 };
                 if id == 0 {
-                    let v = View::attach(ctrl, h, 0)?;
+                    let v = View::attach(ctrl, h, 0)
+                        .map_err(|err| format!("Setting up browser controls failed: {err}"))?;
                     v.ctrl.SetIsVisible(true)?;
                     self.shell = Some(v);
                     self.resize()?;
-                    self.shell
-                        .as_ref()
-                        .unwrap()
-                        .web
-                        .NavigateToString(&HSTRING::from(if self.first {
-                            WELCOME
-                        } else {
-                            SHELL
-                        }))?;
+                    self.shell.as_ref().unwrap().load_shell(self.first)?;
                     return Ok(());
                 }
                 let Some(t) = self
@@ -466,7 +459,7 @@ impl App {
                 self.persist()?;
                 self.ready=false;
                 SetTimer(Some(h),77,20000,None);
-                self.shell.as_ref().ok_or("Missing shell")?.web.NavigateToString(&HSTRING::from(SHELL))?;
+                self.shell.as_ref().ok_or("Missing shell")?.load_shell(false)?;
                 return Ok(())
             }
             "pickExtension" if !self.b.private=>{
@@ -803,7 +796,8 @@ pub fn run() -> Result<i32> {
         // The toolbar and first-run page each acknowledge their own initialization.
         // Never strand an invisible process if the trusted document fails to start.
         SetTimer(Some(app.frame.hwnd), 77, 20000, None);
-        view::create(&app.env, &app.frame, private, 0)?;
+        view::create(&app.env, &app.frame, private, 0)
+            .map_err(|err| format!("Creating browser controls failed: {err}"))?;
         let mut msg = MSG::default();
         loop {
             let status = GetMessageW(&mut msg, None, 0, 0).0;

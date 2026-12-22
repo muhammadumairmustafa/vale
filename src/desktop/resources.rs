@@ -135,7 +135,17 @@ pub unsafe fn cookies(h: HWND, web: &ICoreWebView2, remove: Option<String>) -> R
                     cookie.Domain(&mut raw)?;
                     let domain = take_pwstr(raw);
                     if remove.as_ref() == Some(&domain) {
-                        store.DeleteCookie(&cookie)?;
+                        // Delete by the exact stored tuple. Reconstructing a cookie via
+                        // DeleteCookie can fail to match host-only session cookies.
+                        cookie.Name(&mut raw)?;
+                        let name = take_pwstr(raw);
+                        cookie.Path(&mut raw)?;
+                        let path = take_pwstr(raw);
+                        store.DeleteCookiesWithDomainAndPath(
+                            &HSTRING::from(name),
+                            &HSTRING::from(domain),
+                            &HSTRING::from(path),
+                        )?;
                     } else {
                         *domains.entry(domain).or_default() += 1;
                     }

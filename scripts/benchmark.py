@@ -21,6 +21,7 @@ import threading
 import time
 
 import psutil
+from windows_diagnostics import startup_error
 
 
 class Fixture(http.server.BaseHTTPRequestHandler):
@@ -56,6 +57,7 @@ class Windows:
         hwnd = None
         toolbar_ms = None
         page_ms = None
+        errors = []
 
         @self.callback
         def observe(window, _):
@@ -65,6 +67,10 @@ class Windows:
             if pid.value != child.pid or not self.api.IsWindowVisible(window):
                 return True
             if not self.api.GetPropW(window, "Vale.ToolbarReady"):
+                error = startup_error(window)
+                if error:
+                    errors.append(error)
+                    return False
                 return True
             hwnd = window
             elapsed = round((time.perf_counter() - start) * 1000, 2)
@@ -79,6 +85,8 @@ class Windows:
 
         while time.perf_counter() - start < 45 and child.poll() is None:
             self.api.EnumWindows(observe, 0)
+            if errors:
+                raise RuntimeError(errors[0])
             if hwnd and (not site or page_ms is not None):
                 return hwnd, toolbar_ms, page_ms
             time.sleep(.005)

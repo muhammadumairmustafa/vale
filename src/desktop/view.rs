@@ -4,6 +4,7 @@ use super::*;
 
 use std::{cell::Cell, rc::Rc, time::Instant};
 pub struct View {
+    internal_navigation: Rc<Cell<bool>>,
     pub visible: bool,
     pub muted: bool,
     pub blocked: Rc<Cell<u32>>,
@@ -321,6 +322,8 @@ impl View {
                 &mut token,
             )?;
         }
+        let internal_navigation = Rc::new(Cell::new(false));
+        let pending = internal_navigation.clone();
         web.add_NavigationStarting(
             &NavigationStartingEventHandler::create(Box::new(move |_, a| {
                 if let Some(a) = a {
@@ -328,7 +331,11 @@ impl View {
                     a.Uri(&mut raw)?;
                     let uri = take_pwstr(raw);
                     if id == 0 {
-                        a.SetCancel(uri != "about:blank")?;
+                        // NavigateToString can surface its initial navigation as a
+                        // data URI. Only the host can arm a single internal load.
+                        let internal = pending.replace(false)
+                            && (uri == "about:blank" || uri.starts_with("data:text/html"));
+                        a.SetCancel(!internal)?;
                     } else if web_url(&uri).is_none() {
                         a.SetCancel(true)?;
                     } else {
@@ -358,6 +365,7 @@ impl View {
             &mut token,
         )?;
         Ok(Self {
+            internal_navigation,
             visible: false,
             muted: false,
             blocked: Default::default(),
@@ -366,6 +374,15 @@ impl View {
             used: Instant::now(),
             protected,
         })
+    }
+    pub unsafe fn load_shell(&self, welcome: bool) -> Result<()> {
+        let html = if welcome { WELCOME } else { SHELL };
+        self.internal_navigation.set(true);
+        if let Err(error) = self.web.NavigateToString(&HSTRING::from(html)) {
+            self.internal_navigation.set(false);
+            return Err(format!("Loading the internal document failed: {error}").into());
+        }
+        Ok(())
     }
     pub unsafe fn focus(&self) {
         let _ = self

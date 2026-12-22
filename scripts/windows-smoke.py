@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from windows_diagnostics import startup_error
 
 assert sys.platform == "win32"
 user = ctypes.WinDLL("user32", use_last_error=True)
@@ -29,11 +30,16 @@ def check(exe, root, url=None, private=False, expected="Vale fixture loaded"):
     start = time.perf_counter()
     child = subprocess.Popen(args, env=dict(os.environ, LOCALAPPDATA=root))
     found = []
+    errors = []
     @enum_callback
     def check_title(hwnd, _):
         proc = wintypes.DWORD()
         user.GetWindowThreadProcessId(hwnd, ctypes.byref(proc))
-        if proc.value == child.pid:
+        if proc.value == child.pid and user.IsWindowVisible(hwnd):
+            error = startup_error(hwnd)
+            if error:
+                errors.append(error)
+                return False
             title = ctypes.create_unicode_buffer(1024)
             user.GetWindowTextW(hwnd, title, len(title))
             if title.value.startswith(expected) and user.IsWindowVisible(hwnd):
@@ -42,6 +48,8 @@ def check(exe, root, url=None, private=False, expected="Vale fixture loaded"):
     try:
         while not found and time.perf_counter() - start < 45 and child.poll() is None:
             user.EnumWindows(check_title, 0)
+            if errors:
+                raise RuntimeError(errors[0])
             time.sleep(.05)
         assert found, f"Timed out waiting for {expected}"
         print("Launch to",expected, round(time.perf_counter()-start,3), "seconds")
