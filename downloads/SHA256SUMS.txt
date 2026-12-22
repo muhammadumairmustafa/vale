@@ -1,0 +1,2 @@
+df6db2699ed14b904efcecba430393f5ce489c0204337f62a7f4ecd211164fbe  Vale-Portable-x64.zip
+7c643aea278c57235142006e8f5afbf68e1492159c6ec8eb81f0b73e8af49aa9  Vale-Setup-x64.exe
