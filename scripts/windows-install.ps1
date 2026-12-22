@@ -75,8 +75,18 @@ do {
 } while ([DateTime]::UtcNow -lt $deadline)
 if (!$browser) {throw 'Setup did not open the installed welcome window'}
 Write-Host 'Setup launched the installed Welcome to Vale window'
-if (!$browser.CloseMainWindow() -or !$browser.WaitForExit(15000) -or $browser.ExitCode -ne 0) {
-  throw 'The welcome window did not close cleanly'
+# Get-Process discovers an existing child of setup. Keep the Windows process
+# handle open before sending WM_CLOSE so .NET can read the exit status afterward.
+try {
+  $null = $browser.Handle
+  if (!$browser.CloseMainWindow()) {throw 'Welcome rejected the window close request'}
+  if (!$browser.WaitForExit(15000)) {throw 'Timed out waiting for the welcome window to close'}
+  $code = $browser.ExitCode
+  if ($null -eq $code) {throw 'Could not read the welcome process exit status'}
+  if ($code -ne 0) {throw "Welcome exited with code $code"}
+  Write-Host "Installed welcome window closed with code $code"
+} finally {
+  $browser.Dispose()
 }
 Invoke-ValeSetup "$dir\Uninstall.exe"
 if ((Test-Path $desktop) -or (Test-Path $lnk) -or (Test-Path $reg) -or !(Test-Path $keep)) {
